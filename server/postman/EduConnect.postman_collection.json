@@ -1,0 +1,35 @@
+{
+  "info": {
+    "_postman_id": "b3e0c7e2-8d76-4d2a-8742-1e9a21b45620",
+    "name": "EduConnect API",
+    "description": "Postman collection for EduConnect REST API endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        },
+        "description": "Verify that backend is online and reachable."
+      },
+      "response": []
+    }
+  ]
+}
