@@ -1,6 +1,10 @@
-import { Link } from "react-router";
+
+import { Link, useNavigate } from "react-router";
 import { useState } from "react";
 import AuthLayout from "../../components/auth/AuthLayout";
+
+const API_BASE_URL =
+    import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
 
 const roles = [
     { value: "student", label: "Student" },
@@ -9,16 +13,79 @@ const roles = [
 ];
 
 export default function LoginPage() {
+    const navigate = useNavigate();
     const [role, setRole] = useState("student");
     const [showPassword, setShowPassword] = useState(false);
+    const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
-    function handleSubmit(event) {
+    async function handleSubmit(event) {
         event.preventDefault();
 
-        setNotice(
-            "The login interface is ready. Authentication is not connected yet, so you have not been signed in.",
-        );
+        setError("");
+        setNotice("");
+
+        const form = event.currentTarget;
+        const data = new FormData(form);
+
+        const email = String(data.get("email") ?? "").trim();
+        const password = String(data.get("password") ?? "");
+
+        if (!email || !password) {
+            setError("Please enter your email address and password.");
+            return;
+        }
+
+        try {
+            setIsSubmitting(true);
+
+            const response = await fetch(`${API_BASE_URL}/auth/login`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    email,
+                    password,
+                    role,
+                }),
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    result.message ||
+                    result.error ||
+                    "Login failed. Please check your credentials."
+                );
+            }
+
+            const token = result.data?.token;
+
+if (!token) {
+    throw new Error("The server did not return an authentication token.");
+}
+
+// Store the JWT token for authenticated API requests.
+localStorage.setItem("educonnect_token", token);
+
+if (role === "student") {
+    navigate("/student/dashboard");
+} else {
+    setNotice(
+        `Login successful! You are authenticated as a ${role}.`
+    );
+}
+
+        } catch (err) {
+            setError(
+                err.message || "Unable to connect to the server. Please try again."
+            );
+        } finally {
+            setIsSubmitting(false);
+        }
     }
 
     return (
@@ -32,7 +99,9 @@ export default function LoginPage() {
                 "Reviews from completed sessions only",
             ]}
         >
-            <h2 className="text-3xl font-bold tracking-tight">Welcome back</h2>
+            <h2 className="text-3xl font-bold tracking-tight">
+                Welcome back
+            </h2>
 
             <p className="mt-3 leading-6 text-slate-600">
                 Log in to continue to your EduConnect account.
@@ -40,11 +109,16 @@ export default function LoginPage() {
 
             <form
                 onSubmit={handleSubmit}
-                onChange={() => setNotice("")}
+                onChange={() => {
+                    setError("");
+                    setNotice("");
+                }}
                 className="mt-7 space-y-6"
             >
                 <fieldset>
-                    <legend className="mb-2 text-sm font-semibold">Log in as</legend>
+                    <legend className="mb-2 text-sm font-semibold">
+                        Log in as
+                    </legend>
 
                     <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
                         {roles.map((item) => (
@@ -139,17 +213,27 @@ export default function LoginPage() {
                     </button>
                 </div>
 
+                {error && (
+                    <p
+                        role="alert"
+                        className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+                    >
+                        {error}
+                    </p>
+                )}
+
                 <button
                     type="submit"
-                    className="h-12 w-full rounded-xl bg-blue-600 px-4 font-semibold text-white transition-colors hover:bg-blue-700"
+                    disabled={isSubmitting}
+                    className="h-12 w-full rounded-xl bg-blue-600 px-4 font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                    Log in
+                    {isSubmitting ? "Logging in..." : "Log in"}
                 </button>
 
                 {notice && (
                     <p
                         role="status"
-                        className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm leading-6 text-blue-900"
+                        className="rounded-xl border border-green-200 bg-green-50 p-4 text-sm leading-6 text-green-900"
                     >
                         {notice}
                     </p>
@@ -181,8 +265,8 @@ export default function LoginPage() {
                 </p>
 
                 <p className="text-center text-xs leading-5 text-slate-500">
-                    Development preview: authentication, password recovery, Google sign-in,
-                    and persistent sessions are not connected yet.
+                    Authentication is connected to the EduConnect backend.
+                    Password recovery and Google sign-in are not implemented yet.
                 </p>
             </form>
         </AuthLayout>

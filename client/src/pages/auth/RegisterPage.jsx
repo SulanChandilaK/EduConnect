@@ -1,6 +1,10 @@
+
 import { useState } from "react";
 import { Link } from "react-router";
 import AuthLayout from "../../components/auth/AuthLayout";
+
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
 
 const inputClass =
   "h-12 w-full rounded-xl border border-slate-300 px-4 text-base placeholder:text-slate-400";
@@ -13,13 +17,14 @@ export default function RegisterPage() {
   const [showPasswords, setShowPasswords] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   function clearFeedback() {
     setError("");
     setNotice("");
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     clearFeedback();
 
@@ -28,11 +33,17 @@ export default function RegisterPage() {
 
     const fullName = String(data.get("fullName") ?? "").trim();
     const mobile = String(data.get("mobile") ?? "").trim();
+    const email = String(data.get("email") ?? "").trim();
     const password = String(data.get("password") ?? "");
     const confirmPassword = String(data.get("confirmPassword") ?? "");
 
-    if (!fullName || !mobile) {
-      setError("Enter your full name and mobile number.");
+    if (!fullName || !mobile || !email) {
+      setError("Please complete all required fields.");
+      return;
+    }
+
+    if (password.length < 8) {
+      setError("Your password must contain at least 8 characters.");
       return;
     }
 
@@ -42,14 +53,48 @@ export default function RegisterPage() {
       return;
     }
 
-    setNotice(
-      `Your ${role} registration form passed the current frontend checks. ` +
-        "The backend is not connected, so no account has been created.",
-    );
+    const registrationData = {
+      fullName,
+      mobile,
+      email,
+      password,
+      role,
+      academicLevel: role === "student" ? level : null,
+    };
 
-    form.elements.namedItem("password").value = "";
-    form.elements.namedItem("confirmPassword").value = "";
-    setShowPasswords(false);
+    try {
+      setIsSubmitting(true);
+
+      const response = await fetch(`${API_BASE_URL}/auth/register`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(registrationData),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || result.error || "Registration failed. Please try again."
+        );
+      }
+
+      setNotice(
+        "Your account has been created successfully. You can now log in."
+      );
+
+      form.elements.namedItem("password").value = "";
+      form.elements.namedItem("confirmPassword").value = "";
+      setShowPasswords(false);
+    } catch (err) {
+      setError(
+        err.message || "Unable to connect to the server. Please try again."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -274,9 +319,10 @@ export default function RegisterPage() {
 
         <button
           type="submit"
-          className="h-12 w-full rounded-xl bg-blue-600 px-4 font-semibold text-white transition-colors hover:bg-blue-700"
+          disabled={isSubmitting}
+          className="h-12 w-full rounded-xl bg-blue-600 px-4 font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Create account
+          {isSubmitting ? "Creating account..." : "Create account"}
         </button>
 
         {notice && (
@@ -299,8 +345,8 @@ export default function RegisterPage() {
         </p>
 
         <p className="text-center text-xs leading-5 text-slate-500">
-          Development preview only. No registration data is sent to a
-          server or saved by this application.
+          Registration information is submitted securely to the EduConnect
+          backend for account creation.
         </p>
       </form>
     </AuthLayout>

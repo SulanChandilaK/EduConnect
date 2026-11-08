@@ -1,6 +1,7 @@
 import { Link, Navigate, Route, Routes } from "react-router";
 import LoginPage from "./pages/auth/LoginPage";
 import RegisterPage from "./pages/auth/RegisterPage";
+import StudentDashboard from "./pages/auth/Student/StudentDashboard";
 
 function NotFoundPage() {
   return (
@@ -32,6 +33,7 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="*" element={<NotFoundPage />} />
+      <Route path="/student/dashboard" element={<StudentDashboard />} />
     </Routes>
   );
 }
