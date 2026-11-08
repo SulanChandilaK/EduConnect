@@ -49,9 +49,83 @@ Check if the backend server is running and reachable.
   {
     "status": "ok",
     "message": "EduConnect Backend API is running",
-    "timestamp": "2026-11-07T05:30:00.000Z"
+    "timestamp": "2026-11-08T04:00:00.000Z"
   }
   ```
+
+---
+
+### Authentication
+
+#### `POST /auth/register`
+Register a new user account in the database.
+
+- **Authentication:** None (Public)
+- **Request Headers:**
+  ```http
+  Content-Type: application/json
+  ```
+- **Request Body Parameters:**
+  - `name` or `fullName` (string, required): Full name of the user
+  - `email` (string, required): Valid email address
+  - `password` (string, required): Minimum 8 characters
+  - `role` (string, optional): `'student'`, `'tutor'`, or `'admin'`. Defaults to `'student'`
+  - `mobile` or `phone` (string, optional): Mobile phone number
+  - `academicLevel` (string, optional): Academic level for students (e.g. `'GCE O/L'`, `'GCE A/L'`, `'Other'`)
+
+- **Example Request Body:**
+  ```json
+  {
+    "fullName": "Kasun Perera",
+    "email": "kasun@example.com",
+    "password": "Password123",
+    "role": "student",
+    "mobile": "+94 77 123 4567",
+    "academicLevel": "GCE A/L"
+  }
+  ```
+
+- **Success Response (201 Created):**
+  ```json
+  {
+    "status": "success",
+    "message": "User registered successfully",
+    "data": {
+      "user": {
+        "id": 1,
+        "fullName": "Kasun Perera",
+        "email": "kasun@example.com",
+        "role": "student",
+        "mobile": "+94 77 123 4567",
+        "academicLevel": "GCE A/L",
+        "status": "active"
+      }
+    }
+  }
+  ```
+
+- **Error Responses:**
+  - Missing or invalid field (400 Bad Request):
+    ```json
+    {
+      "status": "error",
+      "message": "Full name is required"
+    }
+    ```
+  - Email already exists (409 Conflict):
+    ```json
+    {
+      "status": "error",
+      "message": "An account with this email already exists"
+    }
+    ```
+  - Database service unavailable (503 Service Unavailable):
+    ```json
+    {
+      "status": "error",
+      "message": "Database connection failed. Ensure your MySQL server is running in MySQL Workbench."
+    }
+    ```
 
 ---
 

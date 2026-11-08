@@ -30,6 +30,62 @@
         "description": "Verify that backend is online and reachable."
       },
       "response": []
+    },
+    {
+      "name": "Register User - Student",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"Kasun Perera\",\n  \"email\": \"kasun.perera@example.com\",\n  \"password\": \"Password123\",\n  \"role\": \"student\",\n  \"mobile\": \"+94 77 123 4567\",\n  \"academicLevel\": \"GCE A/L\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/register",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "register"
+          ]
+        },
+        "description": "Register a new student account in the database."
+      },
+      "response": []
+    },
+    {
+      "name": "Register User - Tutor",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"Nimal Silva\",\n  \"email\": \"nimal.silva@example.com\",\n  \"password\": \"Password123\",\n  \"role\": \"tutor\",\n  \"mobile\": \"+94 71 987 6543\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/register",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "register"
+          ]
+        },
+        "description": "Register a new tutor account in the database."
+      },
+      "response": []
     }
   ]
 }
