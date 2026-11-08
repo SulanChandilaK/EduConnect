@@ -2,8 +2,11 @@ import { useState } from "react";
 import { Link } from "react-router";
 import AuthLayout from "../../components/auth/AuthLayout";
 
+const focusRing =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
+
 const inputClass =
-  "h-12 w-full rounded-xl border border-slate-300 px-4 text-base placeholder:text-slate-400";
+  "h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base transition placeholder:text-slate-400 hover:border-slate-400 focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15 aria-[invalid=true]:border-red-500 aria-[invalid=true]:focus:ring-red-500/15";
 
 const labelClass = "mb-2 block text-sm font-semibold";
 
@@ -74,7 +77,7 @@ export default function RegisterPage() {
       <form
         onSubmit={handleSubmit}
         onChange={clearFeedback}
-        className="mt-7 space-y-5"
+        className="mt-7 space-y-5 [@media(max-height:800px)]:mt-5 [@media(max-height:800px)]:space-y-4"
       >
         <fieldset>
           <legend className="mb-2 text-sm font-semibold">
@@ -96,7 +99,7 @@ export default function RegisterPage() {
                   className="peer sr-only"
                 />
 
-                <span className="block rounded-lg px-3 py-2.5 text-center text-sm font-semibold text-slate-600 peer-checked:bg-white peer-checked:text-slate-900 peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-600">
+                <span className="block rounded-lg px-3 py-2.5 text-center text-sm font-semibold text-slate-600 transition-colors hover:text-slate-900 peer-checked:bg-white peer-checked:text-slate-900 peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-600">
                   {item.label}
                 </span>
               </label>
@@ -202,7 +205,7 @@ export default function RegisterPage() {
               type="button"
               aria-pressed={showPasswords}
               onClick={() => setShowPasswords(!showPasswords)}
-              className="rounded px-1 py-1 text-xs font-semibold text-blue-700"
+              className={`rounded px-1 py-1 text-xs font-semibold text-blue-700 transition-colors hover:text-blue-900 ${focusRing}`}
             >
               {showPasswords ? "Hide passwords" : "Show passwords"}
             </button>
@@ -227,7 +230,7 @@ export default function RegisterPage() {
                     className="peer sr-only"
                   />
 
-                  <span className="block rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 peer-checked:border-blue-600 peer-checked:bg-blue-600 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-600">
+                  <span className="block rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 transition-colors peer-checked:border-blue-600 peer-checked:bg-blue-600 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-600">
                     {item}
                   </span>
                 </label>
@@ -274,7 +277,7 @@ export default function RegisterPage() {
 
         <button
           type="submit"
-          className="h-12 w-full rounded-xl bg-blue-600 px-4 font-semibold text-white transition-colors hover:bg-blue-700"
+          className={`h-12 w-full rounded-xl bg-blue-600 px-4 font-semibold text-white shadow-sm shadow-blue-600/25 transition hover:bg-blue-700 hover:shadow-md active:translate-y-px motion-reduce:transform-none ${focusRing}`}
         >
           Create account
         </button>
@@ -292,7 +295,7 @@ export default function RegisterPage() {
           Already have an account?{" "}
           <Link
             to="/login"
-            className="font-semibold text-blue-700 hover:underline"
+            className={`rounded font-semibold text-blue-700 hover:underline ${focusRing}`}
           >
             Log in
           </Link>
