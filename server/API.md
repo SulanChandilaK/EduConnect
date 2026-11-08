@@ -12,6 +12,10 @@ A simple API reference for frontend developers connecting to the EduConnect back
   Content-Type: application/json
   Accept: application/json
   ```
+- **Authorization Header (for protected routes):**
+  ```http
+  Authorization: Bearer <JWT_TOKEN>
+  ```
 
 ---
 
@@ -55,16 +59,12 @@ Check if the backend server is running and reachable.
 
 ---
 
-### Authentication
+### Authentication & Session
 
 #### `POST /auth/register`
 Register a new user account in the database.
 
 - **Authentication:** None (Public)
-- **Request Headers:**
-  ```http
-  Content-Type: application/json
-  ```
 - **Request Body Parameters:**
   - `name` or `fullName` (string, required): Full name of the user
   - `email` (string, required): Valid email address
@@ -91,6 +91,7 @@ Register a new user account in the database.
     "status": "success",
     "message": "User registered successfully",
     "data": {
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
       "user": {
         "id": 1,
         "fullName": "Kasun Perera",
@@ -104,28 +105,121 @@ Register a new user account in the database.
   }
   ```
 
+---
+
+#### `POST /auth/login`
+Authenticate user credentials and receive a JWT session token.
+
+- **Authentication:** None (Public)
+- **Request Body Parameters:**
+  - `email` (string, required): Registered user email
+  - `password` (string, required): User password
+  - `role` (string, optional): `'student'`, `'tutor'`, or `'admin'`. Verifies account matches the selected role.
+
+- **Example Request Body:**
+  ```json
+  {
+    "email": "kasun@example.com",
+    "password": "Password123",
+    "role": "student"
+  }
+  ```
+
+- **Success Response (200 OK):**
+  ```json
+  {
+    "status": "success",
+    "message": "Login successful",
+    "data": {
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+      "user": {
+        "id": 1,
+        "fullName": "Kasun Perera",
+        "email": "kasun@example.com",
+        "role": "student",
+        "mobile": "+94 77 123 4567",
+        "academicLevel": "GCE A/L",
+        "status": "active",
+        "tutorProfile": null
+      }
+    }
+  }
+  ```
+
 - **Error Responses:**
-  - Missing or invalid field (400 Bad Request):
+  - Missing field (400 Bad Request):
     ```json
     {
       "status": "error",
-      "message": "Full name is required"
+      "message": "Email and password are required"
     }
     ```
-  - Email already exists (409 Conflict):
+  - Invalid credentials or role mismatch (401 Unauthorized):
     ```json
     {
       "status": "error",
-      "message": "An account with this email already exists"
+      "message": "Invalid email or password"
     }
     ```
-  - Database service unavailable (503 Service Unavailable):
+
+---
+
+#### `GET /auth/me`
+Retrieve profile of the currently authenticated user session.
+
+- **Authentication:** Required (Bearer Token)
+- **Request Header:**
+  ```http
+  Authorization: Bearer <JWT_TOKEN>
+  ```
+- **Success Response (200 OK):**
+  ```json
+  {
+    "status": "success",
+    "data": {
+      "user": {
+        "id": 1,
+        "fullName": "Kasun Perera",
+        "email": "kasun@example.com",
+        "role": "student",
+        "mobile": "+94 77 123 4567",
+        "academicLevel": "GCE A/L",
+        "status": "active",
+        "createdAt": "2026-11-08T05:30:00.000Z",
+        "tutorProfile": null
+      }
+    }
+  }
+  ```
+- **Error Response (401 Unauthorized):**
+  - Missing token:
     ```json
     {
       "status": "error",
-      "message": "Database connection failed. Ensure your MySQL server is running in MySQL Workbench."
+      "message": "Authentication token is missing"
     }
     ```
+  - Revoked or expired token:
+    ```json
+    {
+      "status": "error",
+      "message": "Token has been revoked. Please log in again."
+    }
+    ```
+
+---
+
+#### `POST /auth/logout`
+Revoke active session token on the server and add it to the database blacklist.
+
+- **Authentication:** Optional Header (`Authorization: Bearer <JWT_TOKEN>`) or Body (`{"token": "..."}`)
+- **Success Response (200 OK):**
+  ```json
+  {
+    "status": "success",
+    "message": "Logout successful"
+  }
+  ```
 
 ---
 
@@ -139,3 +233,4 @@ To import into Postman:
 2. Click **Import**.
 3. Select `server/postman/EduConnect.postman_collection.json`.
 4. The collection variable `baseUrl` is set to `http://localhost:5000/api`.
+5. The `token` collection variable can be set to test protected requests like `GET /auth/me`.

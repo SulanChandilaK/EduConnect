@@ -28,7 +28,7 @@ The ORM and test framework will be confirmed during setup.
 ## Backend Setup & Commands
 
 1. Database setup: run [server/database/schema.sql](server/database/schema.sql) in MySQL Workbench to initialize `educonnect_db` and tables.
-2. Environment config: create `server/.env` from `server/.env.example` and set your MySQL credentials.
+2. Environment config: create `server/.env` from `server/.env.example` and configure MySQL credentials.
 3. Run backend server:
    ```bash
    cd server
