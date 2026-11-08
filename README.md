@@ -19,13 +19,23 @@ CIS3012 by Group 03 at the University of Sri Jayewardenepura.
 
 The ORM and test framework will be confirmed during setup.
 
-## Planned Repository Structure
+## Repository Structure
 
 - client/ — React frontend
 - server/ — Express backend
 - docs/ — Project documentation
 
-These folders will be added during project setup.
+## Backend Setup & Commands
+
+1. Database setup: run [server/database/schema.sql](server/database/schema.sql) in MySQL Workbench to initialize `educonnect_db` and tables.
+2. Environment config: create `server/.env` from `server/.env.example` and set your MySQL credentials.
+3. Run backend server:
+   ```bash
+   cd server
+   npm install
+   npm run dev
+   ```
+4. API documentation: refer to [server/API.md](server/API.md) for endpoint details and test formats.
 
 ## Team Workflow
 
