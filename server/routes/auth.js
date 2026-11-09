@@ -38,7 +38,24 @@ router.post('/register', async (req, res, next) => {
       });
     }
 
-    // 3. Validate password (min 8 characters)
+    // 3. Validate mobile number
+    if (!userMobile) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Mobile number is required',
+      });
+    }
+
+    const phoneRegex = /^\+?[0-9\s\-()]{9,20}$/;
+    const phoneDigits = userMobile.replace(/\D/g, '');
+    if (!phoneRegex.test(userMobile) || phoneDigits.length < 9 || phoneDigits.length > 15) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Please provide a valid mobile number (e.g., +94 77 123 4567 or 0771234567)',
+      });
+    }
+
+    // 4. Validate password (min 8 characters)
     if (!password || password.length < 8) {
       return res.status(400).json({
         status: 'error',
@@ -46,7 +63,7 @@ router.post('/register', async (req, res, next) => {
       });
     }
 
-    // 4. Validate role
+    // 5. Validate role
     const normalizedRole = role.toLowerCase();
     const allowedRoles = ['student', 'tutor', 'admin'];
     if (!allowedRoles.includes(normalizedRole)) {
@@ -56,7 +73,7 @@ router.post('/register', async (req, res, next) => {
       });
     }
 
-    // 5. Check if user already exists
+    // 6. Check if user already exists
     const [existingUsers] = await pool.query(
       'SELECT id FROM users WHERE email = ?',
       [normalizedEmail]
@@ -69,11 +86,11 @@ router.post('/register', async (req, res, next) => {
       });
     }
 
-    // 6. Hash password with bcrypt
+    // 7. Hash password with bcrypt
     const saltRounds = 10;
     const passwordHash = await bcrypt.hash(password, saltRounds);
 
-    // 7. Insert user record into MySQL
+    // 8. Insert user record into MySQL
     const [result] = await pool.query(
       `INSERT INTO users (full_name, email, password_hash, role, mobile, academic_level)
        VALUES (?, ?, ?, ?, ?, ?)`,
@@ -89,7 +106,7 @@ router.post('/register', async (req, res, next) => {
 
     const userId = result.insertId;
 
-    // 8. If tutor, create an initial tutor profile entry
+    // 9. If tutor, create an initial tutor profile entry
     if (normalizedRole === 'tutor') {
       await pool.query(
         'INSERT INTO tutor_profiles (user_id) VALUES (?)',

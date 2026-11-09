@@ -12,6 +12,15 @@ The backend REST API service for EduConnect.
 
 - **Schema Script:** [database/schema.sql](database/schema.sql)
 - **Database Name:** `educonnect_db`
+- **Seed Admin Script:** `npm run seed` (seeds initial administrator account)
+
+## Default Admin Credentials
+
+- **Email:** `admin@educonnect.com`
+- **Password:** `AdminPassword123!`
+- **Role:** `admin`
+
+Run `npm run seed` to create this account if it has not been seeded yet.
 
 ## Documentation & Testing
 

@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import AuthLayout from "../../components/auth/AuthLayout";
+import { API_BASE_URL } from "../../config/api";
 
 const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
@@ -11,18 +12,20 @@ const inputClass =
 const labelClass = "mb-2 block text-sm font-semibold";
 
 export default function RegisterPage() {
+  const navigate = useNavigate();
   const [role, setRole] = useState("student");
   const [level, setLevel] = useState("GCE A/L");
   const [showPasswords, setShowPasswords] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   function clearFeedback() {
     setError("");
     setNotice("");
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     clearFeedback();
 
@@ -31,11 +34,33 @@ export default function RegisterPage() {
 
     const fullName = String(data.get("fullName") ?? "").trim();
     const mobile = String(data.get("mobile") ?? "").trim();
+    const email = String(data.get("email") ?? "").trim().toLowerCase();
     const password = String(data.get("password") ?? "");
     const confirmPassword = String(data.get("confirmPassword") ?? "");
 
-    if (!fullName || !mobile) {
-      setError("Enter your full name and mobile number.");
+    if (!fullName || !mobile || !email) {
+      setError("Please fill in all required fields.");
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      setError("Please enter a valid email address.");
+      form.elements.namedItem("email")?.focus();
+      return;
+    }
+
+    const phoneRegex = /^\+?[0-9\s\-()]{9,20}$/;
+    const phoneDigits = mobile.replace(/\D/g, "");
+    if (!phoneRegex.test(mobile) || phoneDigits.length < 9 || phoneDigits.length > 15) {
+      setError("Please enter a valid mobile number (e.g., +94 77 123 4567 or 0771234567).");
+      form.elements.namedItem("mobile")?.focus();
+      return;
+    }
+
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters long.");
+      form.elements.namedItem("password")?.focus();
       return;
     }
 
@@ -45,14 +70,47 @@ export default function RegisterPage() {
       return;
     }
 
-    setNotice(
-      `Your ${role} registration form passed the current frontend checks. ` +
-        "The backend is not connected, so no account has been created.",
-    );
+    setIsSubmitting(true);
 
-    form.elements.namedItem("password").value = "";
-    form.elements.namedItem("confirmPassword").value = "";
-    setShowPasswords(false);
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/register`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          fullName,
+          mobile,
+          email,
+          password,
+          role,
+          academicLevel: role === "student" ? level : undefined,
+        }),
+      });
+
+      const result = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        setError(
+          result?.message || "Registration failed. Please check your details and try again.",
+        );
+        return;
+      }
+
+      setNotice("Account created successfully. Redirecting to login...");
+      form.reset();
+      setShowPasswords(false);
+
+      setTimeout(() => {
+        navigate("/login");
+      }, 1800);
+    } catch {
+      setError(
+        "Unable to connect to the backend server. Please verify the server is running on port 5000.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -241,7 +299,7 @@ export default function RegisterPage() {
           <p className="rounded-xl bg-slate-50 p-3 text-sm leading-6 text-slate-600">
             Tutors must complete their teaching profile and submit
             qualifications for administrator review before their profiles
-            become public. That onboarding step is not implemented yet.
+            become public.
           </p>
         )}
 
@@ -258,11 +316,6 @@ export default function RegisterPage() {
               I agree to the Terms of Service and Privacy Policy.
             </span>
           </label>
-
-          <p className="mt-2 text-xs leading-5 text-slate-500">
-            Guardian consent may be required for minors. The consent
-            process and policy links are not connected in this preview.
-          </p>
         </div>
 
         {error && (
@@ -275,21 +328,22 @@ export default function RegisterPage() {
           </p>
         )}
 
-        <button
-          type="submit"
-          className={`h-12 w-full rounded-xl bg-blue-600 px-4 font-semibold text-white shadow-sm shadow-blue-600/25 transition hover:bg-blue-700 hover:shadow-md active:translate-y-px motion-reduce:transform-none ${focusRing}`}
-        >
-          Create account
-        </button>
-
         {notice && (
           <p
             role="status"
-            className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm leading-6 text-blue-900"
+            className="rounded-xl border border-green-200 bg-green-50 p-4 text-sm leading-6 text-green-900"
           >
             {notice}
           </p>
         )}
+
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className={`h-12 w-full rounded-xl bg-blue-600 px-4 font-semibold text-white shadow-sm shadow-blue-600/25 transition hover:bg-blue-700 hover:shadow-md active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transform-none ${focusRing}`}
+        >
+          {isSubmitting ? "Creating account..." : "Create account"}
+        </button>
 
         <p className="text-center text-sm text-slate-600">
           Already have an account?{" "}
@@ -299,11 +353,6 @@ export default function RegisterPage() {
           >
             Log in
           </Link>
-        </p>
-
-        <p className="text-center text-xs leading-5 text-slate-500">
-          Development preview only. No registration data is sent to a
-          server or saved by this application.
         </p>
       </form>
     </AuthLayout>

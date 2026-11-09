@@ -70,7 +70,7 @@ Register a new user account in the database.
   - `email` (string, required): Valid email address
   - `password` (string, required): Minimum 8 characters
   - `role` (string, optional): `'student'`, `'tutor'`, or `'admin'`. Defaults to `'student'`
-  - `mobile` or `phone` (string, optional): Mobile phone number
+  - `mobile` or `phone` (string, required): Valid mobile phone number with 9 to 15 digits (e.g. `'+94 77 123 4567'` or `'0771234567'`)
   - `academicLevel` (string, optional): Academic level for students (e.g. `'GCE O/L'`, `'GCE A/L'`, `'Other'`)
 
 - **Example Request Body:**
