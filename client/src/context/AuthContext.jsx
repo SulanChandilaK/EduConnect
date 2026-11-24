@@ -10,8 +10,19 @@ export function homePathForRole(role) {
 }
 
 function readStoredUser() {
+  if (!getToken()) return null;
+
   try {
-    return JSON.parse(localStorage.getItem("user"));
+    const storedUser = JSON.parse(localStorage.getItem("user"));
+
+    if (
+      !storedUser?.id ||
+      !["student", "tutor", "admin"].includes(storedUser.role)
+    ) {
+      return null;
+    }
+
+    return storedUser;
   } catch {
     return null;
   }
@@ -39,12 +50,21 @@ export function AuthProvider({ children }) {
   }, []);
 
   // Re-check the token on first load so a stale session is not trusted
-      useEffect(() => {
+  useEffect(() => {
     if (!getToken()) return;
     apiFetch("/auth/me")
       .then((data) => {
-        localStorage.setItem("user", JSON.stringify(data.user));
-        setUser(data.user);
+        const currentUser = data?.user;
+
+        if (
+          !currentUser?.id ||
+          !["student", "tutor", "admin"].includes(currentUser.role)
+        ) {
+          throw new Error("Invalid authenticated profile response.");
+        }
+
+        localStorage.setItem("user", JSON.stringify(currentUser));
+        setUser(currentUser);
       })
       .catch(() => {
         clearSession();
