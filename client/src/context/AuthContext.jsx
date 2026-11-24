@@ -39,6 +39,27 @@ export function AuthProvider({ children }) {
     setUser(userData);
   }, []);
 
+  const updateUser = useCallback(
+    (userData) => {
+      if (
+        !user ||
+        userData?.id !== user.id ||
+        userData?.role !== user.role
+      ) {
+        throw new Error("The server returned an unexpected account profile.");
+      }
+
+      const updatedUser = {
+        ...user,
+        ...userData,
+      };
+
+      localStorage.setItem("user", JSON.stringify(updatedUser));
+      setUser(updatedUser);
+    },
+    [user],
+  );
+
   const logout = useCallback(async () => {
     try {
       await apiFetch("/auth/logout", { method: "POST" });
@@ -84,8 +105,15 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, login, logout, isAuthenticated: Boolean(user) }),
-    [user, loading, login, logout],
+    () => ({
+      user,
+      loading,
+      login,
+      logout,
+      updateUser,
+      isAuthenticated: Boolean(user),
+    }),
+    [user, loading, login, logout, updateUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
