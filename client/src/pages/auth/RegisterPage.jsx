@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import AuthLayout from "../../components/auth/AuthLayout";
 import { API_BASE_URL } from "../../config/api";
+import { todayISO } from "../../utils/format";
 
 const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
@@ -11,14 +12,41 @@ const inputClass =
 
 const labelClass = "mb-2 block text-sm font-semibold";
 
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const phoneRegex = /^\+?[0-9\s\-()]{9,20}$/;
+
+function isValidMobile(value) {
+  const digits = value.replace(/\D/g, "");
+  return phoneRegex.test(value) && digits.length >= 9 && digits.length <= 15;
+}
+
+// Age in whole years from a YYYY-MM-DD date of birth (null if not a valid date)
+function calculateAge(dobISO) {
+  if (!dobISO) return null;
+  const dob = new Date(`${dobISO}T00:00:00`);
+  if (Number.isNaN(dob.getTime())) return null;
+
+  const today = new Date();
+  let age = today.getFullYear() - dob.getFullYear();
+  const monthDiff = today.getMonth() - dob.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
+    age -= 1;
+  }
+  return age;
+}
+
 export default function RegisterPage() {
   const navigate = useNavigate();
   const [role, setRole] = useState("student");
   const [level, setLevel] = useState("GCE A/L");
+  const [dob, setDob] = useState("");
   const [showPasswords, setShowPasswords] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const age = role === "student" ? calculateAge(dob) : null;
+  const isMinor = age !== null && age >= 0 && age < 18;
 
   function clearFeedback() {
     setError("");
@@ -43,16 +71,13 @@ export default function RegisterPage() {
       return;
     }
 
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
       setError("Please enter a valid email address.");
       form.elements.namedItem("email")?.focus();
       return;
     }
 
-    const phoneRegex = /^\+?[0-9\s\-()]{9,20}$/;
-    const phoneDigits = mobile.replace(/\D/g, "");
-    if (!phoneRegex.test(mobile) || phoneDigits.length < 9 || phoneDigits.length > 15) {
+    if (!isValidMobile(mobile)) {
       setError("Please enter a valid mobile number (e.g., +94 77 123 4567 or 0771234567).");
       form.elements.namedItem("mobile")?.focus();
       return;
@@ -70,6 +95,62 @@ export default function RegisterPage() {
       return;
     }
 
+    // Student-only checks: date of birth and guardian details for under-18s
+    let guardian;
+    if (role === "student") {
+      if (!dob) {
+        setError("Please enter your date of birth.");
+        form.elements.namedItem("dateOfBirth")?.focus();
+        return;
+      }
+
+      if (age === null || age < 0 || age > 100) {
+        setError("Please enter a valid date of birth.");
+        form.elements.namedItem("dateOfBirth")?.focus();
+        return;
+      }
+
+      if (isMinor) {
+        const guardianName = String(data.get("guardianName") ?? "").trim();
+        const guardianRelationship = String(data.get("guardianRelationship") ?? "Parent");
+        const guardianMobile = String(data.get("guardianMobile") ?? "").trim();
+        const guardianEmail = String(data.get("guardianEmail") ?? "").trim().toLowerCase();
+        const consentGiven = data.get("guardianConsent") === "on";
+
+        if (!guardianName || !guardianMobile) {
+          setError("Students under 18 must provide a parent or guardian's name and mobile number.");
+          form.elements.namedItem("guardianName")?.focus();
+          return;
+        }
+
+        if (!isValidMobile(guardianMobile)) {
+          setError("Please enter a valid mobile number for your parent or guardian.");
+          form.elements.namedItem("guardianMobile")?.focus();
+          return;
+        }
+
+        if (guardianEmail && !emailRegex.test(guardianEmail)) {
+          setError("Please enter a valid email address for your parent or guardian.");
+          form.elements.namedItem("guardianEmail")?.focus();
+          return;
+        }
+
+        if (!consentGiven) {
+          setError("A parent or guardian must consent before a student under 18 can register.");
+          form.elements.namedItem("guardianConsent")?.focus();
+          return;
+        }
+
+        guardian = {
+          fullName: guardianName,
+          relationship: guardianRelationship,
+          mobile: guardianMobile,
+          email: guardianEmail || undefined,
+          consentGiven,
+        };
+      }
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -85,6 +166,8 @@ export default function RegisterPage() {
           password,
           role,
           academicLevel: role === "student" ? level : undefined,
+          dateOfBirth: role === "student" ? dob : undefined,
+          guardian,
         }),
       });
 
@@ -99,6 +182,7 @@ export default function RegisterPage() {
 
       setNotice("Account created successfully. Redirecting to login...");
       form.reset();
+      setDob("");
       setShowPasswords(false);
 
       setTimeout(() => {
@@ -271,30 +355,150 @@ export default function RegisterPage() {
         </div>
 
         {role === "student" ? (
-          <fieldset>
-            <legend className="mb-2 text-sm font-semibold">
-              I'm studying for
-            </legend>
+          <>
+            <fieldset>
+              <legend className="mb-2 text-sm font-semibold">
+                I'm studying for
+              </legend>
 
-            <div className="flex flex-wrap gap-2">
-              {["GCE O/L", "GCE A/L", "Other"].map((item) => (
-                <label key={item} className="cursor-pointer">
+              <div className="flex flex-wrap gap-2">
+                {["GCE O/L", "GCE A/L", "Other"].map((item) => (
+                  <label key={item} className="cursor-pointer">
+                    <input
+                      type="radio"
+                      name="academicLevel"
+                      value={item}
+                      checked={level === item}
+                      onChange={() => setLevel(item)}
+                      className="peer sr-only"
+                    />
+
+                    <span className="block rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 transition-colors peer-checked:border-blue-600 peer-checked:bg-blue-600 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-600">
+                      {item}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            <div>
+              <label htmlFor="dateOfBirth" className={labelClass}>
+                Date of birth
+              </label>
+
+              <input
+                id="dateOfBirth"
+                name="dateOfBirth"
+                type="date"
+                max={todayISO()}
+                value={dob}
+                onChange={(e) => setDob(e.target.value)}
+                required
+                aria-describedby="dobHint"
+                className={inputClass}
+              />
+
+              <p id="dobHint" className="mt-2 text-xs text-slate-500">
+                Students under 18 need a parent or guardian's consent.
+              </p>
+            </div>
+
+            {isMinor && (
+              <fieldset className="space-y-4 rounded-2xl border border-blue-200 bg-blue-50/50 p-4">
+                <legend className="px-2 text-sm font-semibold text-blue-900">
+                  Parent or guardian details
+                </legend>
+
+                <p className="text-sm leading-6 text-slate-700">
+                  You are under 18, so we need a parent or guardian's details
+                  before creating your account. We only use these to ask for
+                  consent and to contact them about your sessions.
+                </p>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="guardianName" className={labelClass}>
+                      Guardian's full name
+                    </label>
+
+                    <input
+                      id="guardianName"
+                      name="guardianName"
+                      type="text"
+                      autoComplete="off"
+                      placeholder="Nimal Perera"
+                      required
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="guardianRelationship" className={labelClass}>
+                      Relationship
+                    </label>
+
+                    <select
+                      id="guardianRelationship"
+                      name="guardianRelationship"
+                      defaultValue="Parent"
+                      className={inputClass}
+                    >
+                      <option value="Parent">Parent</option>
+                      <option value="Legal guardian">Legal guardian</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="guardianMobile" className={labelClass}>
+                      Guardian's mobile number
+                    </label>
+
+                    <input
+                      id="guardianMobile"
+                      name="guardianMobile"
+                      type="tel"
+                      autoComplete="off"
+                      placeholder="+94 77 123 4567"
+                      required
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="guardianEmail" className={labelClass}>
+                      Guardian's email (optional)
+                    </label>
+
+                    <input
+                      id="guardianEmail"
+                      name="guardianEmail"
+                      type="email"
+                      autoComplete="off"
+                      placeholder="name@example.com"
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+
+                <label className="flex items-start gap-2 text-sm leading-6">
                   <input
-                    type="radio"
-                    name="academicLevel"
-                    value={item}
-                    checked={level === item}
-                    onChange={() => setLevel(item)}
-                    className="peer sr-only"
+                    name="guardianConsent"
+                    type="checkbox"
+                    required
+                    className="mt-1 h-4 w-4 shrink-0 accent-blue-600"
                   />
 
-                  <span className="block rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 transition-colors peer-checked:border-blue-600 peer-checked:bg-blue-600 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-600">
-                    {item}
+                  <span>
+                    My parent or guardian has agreed to me creating an
+                    EduConnect account and booking tutoring sessions.
                   </span>
                 </label>
-              ))}
-            </div>
-          </fieldset>
+              </fieldset>
+            )}
+          </>
         ) : (
           <p className="rounded-xl bg-slate-50 p-3 text-sm leading-6 text-slate-600">
             Tutors must complete their teaching profile and submit

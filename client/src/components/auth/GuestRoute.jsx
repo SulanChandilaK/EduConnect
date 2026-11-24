@@ -1,11 +1,13 @@
 import { Navigate } from "react-router";
+import { homePathForRole, useAuth } from "../../context/AuthContext";
 
+// Login/Register are only for logged-out users.
+// If already logged in, send them to their own dashboard.
 export default function GuestRoute({ children }) {
-  const token = localStorage.getItem("token");
+  const { user, loading } = useAuth();
 
-  if (token) {
-    return <Navigate to="/" replace />;
-  }
+  if (loading) return null;
+  if (user) return <Navigate to={homePathForRole(user.role)} replace />;
 
   return children;
 }
