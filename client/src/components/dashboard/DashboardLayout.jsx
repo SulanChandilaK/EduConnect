@@ -6,6 +6,7 @@ const NAV = {
   student: [
     { to: "/student", label: "Dashboard", end: true },
     { to: "/student/tutors", label: "Find tutors" },
+    { to: "/student/profile", label: "My profile" },
   ],
   tutor: [
     { to: "/tutor", label: "Dashboard", end: true },
@@ -61,10 +62,9 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
               to={link.to}
               end={link.end}
               className={({ isActive }) =>
-                `whitespace-nowrap border-b-2 px-3 py-3 text-sm font-semibold transition-colors ${focusRing} ${
-                  isActive
-                    ? "border-blue-600 text-blue-700"
-                    : "border-transparent text-slate-600 hover:text-slate-900"
+                `whitespace-nowrap border-b-2 px-3 py-3 text-sm font-semibold transition-colors ${focusRing} ${isActive
+                  ? "border-blue-600 text-blue-700"
+                  : "border-transparent text-slate-600 hover:text-slate-900"
                 }`
               }
             >

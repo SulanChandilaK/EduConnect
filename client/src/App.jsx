@@ -4,7 +4,7 @@ import LoginPage from "./pages/auth/LoginPage";
 import RegisterPage from "./pages/auth/RegisterPage";
 import GuestRoute from "./components/auth/GuestRoute";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
-
+import StudentProfile from "./pages/student/StudentProfile";
 import StudentDashboard from "./pages/student/StudentDashboard";
 import FindTutors from "./pages/student/FindTutors";
 import TutorDetail from "./pages/student/TutorDetail";
@@ -64,6 +64,10 @@ export default function App() {
 
       {/* Student */}
       <Route path="/student" element={student(<StudentDashboard />)} />
+      <Route
+        path="/student/profile"
+        element={student(<StudentProfile />)}
+      />
       <Route path="/student/tutors" element={student(<FindTutors />)} />
       <Route path="/student/tutors/:id" element={student(<TutorDetail />)} />
 
