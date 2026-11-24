@@ -2,6 +2,7 @@ import { Link, useNavigate, useLocation } from "react-router";
 import { useState } from "react";
 import AuthLayout from "../../components/auth/AuthLayout";
 import { API_BASE_URL } from "../../config/api";
+import { useAuth, homePathForRole } from "../../context/AuthContext";
 
 const roles = [
   { value: "student", label: "Student" },
@@ -41,6 +42,7 @@ function GoogleMark() {
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { login } = useAuth();
 
   const [role, setRole] = useState(location.state?.registeredRole || "student");
   const [email, setEmail] = useState(location.state?.registeredEmail || "");
@@ -90,18 +92,20 @@ export default function LoginPage() {
       }
 
       // Store authentication token and profile in localStorage
-      if (result.data?.token) {
-        localStorage.setItem("token", result.data.token);
+      if (!response.ok) {
+        setError(
+          result?.message || "Login failed. Please check your credentials.",
+        );
+        return;
       }
-      if (result.data?.user) {
-        localStorage.setItem("user", JSON.stringify(result.data.user));
-      }
+
+      login(result.data.token, result.data.user);
 
       setNotice("Login successful. Redirecting...");
 
       setTimeout(() => {
-        navigate("/");
-      }, 1500);
+        navigate(homePathForRole(result.data.user.role));
+      }, 800);
     } catch {
       setError(
         "Unable to connect to the backend server. Please verify the server is running on port 5000.",
