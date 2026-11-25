@@ -19,3 +19,14 @@ Do not also apply migration 001 because its changes are included.
 
 Coordinate changes to shared databases with the database owner.
 Do not commit database backups, credentials, or real account data.
+
+## Migration 002: Tutor qualification documents
+
+For an existing database, apply 002_tutor_documents.sql once,
+after migration 001.
+
+Fresh databases initialized using the current schema.sql already
+include this table and must not also run migration 002.
+
+This migration stores document metadata only.
+The upload API manages actual files in private storage.
