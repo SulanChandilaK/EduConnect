@@ -25,6 +25,9 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS tutor_profiles (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL UNIQUE,
+    headline VARCHAR(200) NOT NULL DEFAULT '',
+    verification_status ENUM('draft', 'pending', 'verified', 'rejected')
+    NOT NULL DEFAULT 'draft',
     bio TEXT DEFAULT NULL,
     hourly_rate DECIMAL(10, 2) DEFAULT 0.00,
     subjects VARCHAR(255) DEFAULT NULL,
@@ -34,6 +37,22 @@ CREATE TABLE IF NOT EXISTS tutor_profiles (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS tutor_offerings (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tutor_profile_id INT NOT NULL,
+    subject VARCHAR(100) NOT NULL,
+    academic_level VARCHAR(50) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT uq_tutor_offering
+        UNIQUE (tutor_profile_id, subject, academic_level),
+
+    CONSTRAINT fk_tutor_offering_profile
+        FOREIGN KEY (tutor_profile_id)
+        REFERENCES tutor_profiles(id)
+        ON DELETE CASCADE
+) ENGINE=InnoDB;
 
 -- 3. Token Blacklist Table
 -- Records revoked JWT session tokens upon logout to prevent reuse
