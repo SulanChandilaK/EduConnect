@@ -5,6 +5,7 @@ const STYLES = {
   declined: "bg-red-50 text-red-800 ring-red-200",
   rejected: "bg-red-50 text-red-800 ring-red-200",
   completed: "bg-slate-100 text-slate-700 ring-slate-200",
+  draft: "bg-slate-100 text-slate-700 ring-slate-200",
 };
 
 const LABELS = {
@@ -14,6 +15,7 @@ const LABELS = {
   declined: "Declined",
   rejected: "Rejected",
   completed: "Completed",
+  draft: "Draft",
 };
 
 export default function StatusBadge({ status }) {

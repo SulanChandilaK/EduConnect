@@ -11,9 +11,9 @@ import {
 import { useAuth } from "../../context/AuthContext";
 import {
   getMyBookings,
-  getMyTutorProfile,
   updateBookingStatus,
 } from "../../services/tutorService";
+import { getTutorProfile } from "../../services/tutorProfileService";
 import { formatDate, formatLKR, formatTime } from "../../utils/format";
 
 function StatCard({ label, value }) {
@@ -25,12 +25,12 @@ function StatCard({ label, value }) {
   );
 }
 
-function profileIsComplete(p) {
-  return (
-    p.headline &&
-    p.subjects.length > 0 &&
-    p.levels.length > 0 &&
-    Number(p.hourlyRate) > 0
+function profileIsComplete(profile) {
+  return Boolean(
+    profile.headline?.trim() &&
+    profile.offerings?.length > 0 &&
+    Number(profile.hourlyRate) > 0 &&
+    profile.qualifications?.length > 0
   );
 }
 
@@ -44,7 +44,10 @@ export default function TutorDashboard() {
 
   const load = useCallback(async () => {
     try {
-      const [p, b] = await Promise.all([getMyTutorProfile(user), getMyBookings(user)]);
+      const [p, b] = await Promise.all([
+        getTutorProfile(),
+        getMyBookings(user),
+      ]);
       setProfile(p);
       setBookings(b);
     } catch (err) {
@@ -91,13 +94,13 @@ export default function TutorDashboard() {
               <StatusBadge status={profile.status} />
             </div>
             <p className="mt-1 text-sm text-slate-600">
-              {!profileIsComplete(profile)
-                ? "Complete your profile so an administrator can review it. Students can only see verified tutors."
+              {profile.status === "pending"
+                ? "Your profile has been submitted and is awaiting administrator review."
                 : profile.status === "verified"
-                  ? "Your profile is live and visible to students."
+                  ? "Your profile is verified. Real Student discovery is not connected yet."
                   : profile.status === "rejected"
-                    ? "Your profile was rejected. Update your qualifications and save again."
-                    : "Your profile is waiting for administrator verification."}
+                    ? "Your application was rejected. Update your draft before resubmitting when submission is available."
+                    : "Your profile is a draft. Saving does not submit it for verification."}
             </p>
           </div>
 
@@ -112,6 +115,10 @@ export default function TutorDashboard() {
         </section>
       )}
 
+      <p className="mb-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
+        Profile status uses the real database. Booking requests, session
+        statistics, and earnings below are still demo data.
+      </p>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="New requests" value={pending.length} />
         <StatCard label="Upcoming sessions" value={upcoming.length} />

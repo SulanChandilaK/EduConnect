@@ -12,81 +12,128 @@ import {
   textareaClass,
 } from "../../components/ui/styles";
 import { useAuth } from "../../context/AuthContext";
-import { LEVELS, SUBJECTS } from "../../mocks/tutors";
 import {
-  USE_MOCK,
-  getMyTutorProfile,
-  saveMyTutorProfile,
-  simulateApproval,
-} from "../../services/tutorService";
-
-function ChipGroup({ legend, options, selected, onToggle }) {
-  return (
-    <fieldset>
-      <legend className="mb-2 text-sm font-semibold">{legend}</legend>
-      <div className="flex flex-wrap gap-2">
-        {options.map((option) => (
-          <label key={option} className="cursor-pointer">
-            <input
-              type="checkbox"
-              checked={selected.includes(option)}
-              onChange={() => onToggle(option)}
-              className="peer sr-only"
-            />
-            <span className="block rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 transition-colors peer-checked:border-blue-600 peer-checked:bg-blue-600 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-600">
-              {option}
-            </span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
+  getTutorProfile,
+  saveTutorProfile,
+  toTutorDraft,
+} from "../../services/tutorProfileService";
 
 export default function TutorProfile() {
   const { user } = useAuth();
+  const userId = user?.id;
+
   const [profile, setProfile] = useState(null);
-  const [qualInput, setQualInput] = useState("");
+  const [baseline, setBaseline] = useState("");
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
+  const [subject, setSubject] = useState("");
+  const [academicLevel, setAcademicLevel] = useState("");
+  const [qualification, setQualification] = useState("");
+
   useEffect(() => {
-    getMyTutorProfile(user)
-      .then(setProfile)
-      .catch((err) => setError(err.message));
-  }, [user]);
+    let ignore = false;
 
-  if (!profile) {
-    return (
-      <DashboardLayout title="My profile">
-        {error ? <p className={errorBox}>{error}</p> : <p className="text-slate-500">Loading...</p>}
-      </DashboardLayout>
-    );
-  }
+    setLoading(true);
+    setProfile(null);
+    setError("");
+    setNotice("");
+    setSubject("");
+    setAcademicLevel("");
+    setQualification("");
 
-  function set(field, value) {
-    setProfile({ ...profile, [field]: value });
+    if (!userId) {
+      setLoading(false);
+      return;
+    }
+
+    getTutorProfile()
+      .then((saved) => {
+        if (ignore) return;
+
+        setProfile(saved);
+        setBaseline(JSON.stringify(toTutorDraft(saved)));
+      })
+      .catch((err) => {
+        if (!ignore) setError(err.message);
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false);
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [userId]);
+
+  function update(field, value) {
+    setProfile((current) => ({
+      ...current,
+      [field]: value,
+    }));
+    setError("");
     setNotice("");
   }
 
-  function toggle(field, value) {
-    const list = profile[field];
-    set(field, list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
+  function addOffering() {
+    const nextSubject = subject.trim();
+    const nextLevel = academicLevel.trim();
+
+    if (!nextSubject || !nextLevel) {
+      setError("Enter both a subject and its academic level.");
+      return;
+    }
+
+    if (profile.offerings.length >= 30) {
+      setError("You can add up to 30 subject-level offerings.");
+      return;
+    }
+
+    const duplicate = profile.offerings.some(
+      (item) =>
+        item.subject.toLowerCase() === nextSubject.toLowerCase() &&
+        item.academicLevel.toLowerCase() === nextLevel.toLowerCase()
+    );
+
+    if (duplicate) {
+      setError("That subject-level pair has already been added.");
+      return;
+    }
+
+    update("offerings", [
+      ...profile.offerings,
+      {
+        subject: nextSubject,
+        academicLevel: nextLevel,
+      },
+    ]);
+
+    setSubject("");
+    setAcademicLevel("");
   }
 
   function addQualification() {
-    const value = qualInput.trim();
-    if (!value) return;
-    set("qualifications", [...profile.qualifications, value]);
-    setQualInput("");
-  }
+    const value = qualification.trim();
 
-  function handleFiles(event) {
-    // Mock mode stores file names only. Real uploads need a multipart endpoint.
-    const names = Array.from(event.target.files).map((f) => f.name);
-    set("documents", [...profile.documents, ...names]);
-    event.target.value = "";
+    if (!value) {
+      setError("Enter a qualification before adding it.");
+      return;
+    }
+
+    if (profile.qualifications.length >= 20) {
+      setError("You can add up to 20 qualifications.");
+      return;
+    }
+
+    if (profile.qualifications.includes(value)) {
+      setError("That qualification has already been added.");
+      return;
+    }
+
+    update("qualifications", [...profile.qualifications, value]);
+    setQualification("");
   }
 
   async function handleSubmit(event) {
@@ -94,20 +141,36 @@ export default function TutorProfile() {
     setError("");
     setNotice("");
 
-    if (!profile.headline.trim()) return setError("Please add a short headline.");
-    if (profile.subjects.length === 0) return setError("Select at least one subject.");
-    if (profile.levels.length === 0) return setError("Select at least one level.");
-    if (!(Number(profile.hourlyRate) > 0)) return setError("Enter your hourly rate.");
-    if (profile.qualifications.length === 0) return setError("Add at least one qualification.");
+    if (subject.trim() || academicLevel.trim() || qualification.trim()) {
+      setError(
+        "Add the offering or qualification you are typing, or clear it before saving."
+      );
+      return;
+    }
+
+    if (profile.status === "pending") {
+      setError("Your profile cannot be edited while it is under review.");
+      return;
+    }
+
+    if (profile.status === "verified") {
+      const confirmed = window.confirm(
+        "Saving these changes will return your profile to draft and remove its verified status. Continue?"
+      );
+
+      if (!confirmed) return;
+    }
 
     setSaving(true);
+
     try {
-      const saved = await saveMyTutorProfile(user, {
-        ...profile,
-        hourlyRate: Number(profile.hourlyRate),
-      });
+      const saved = await saveTutorProfile(profile);
+
       setProfile(saved);
-      setNotice("Profile saved. An administrator will review your qualifications before it goes live.");
+      setBaseline(JSON.stringify(toTutorDraft(saved)));
+      setNotice(
+        "Draft saved to the database. It has not been submitted for verification."
+      );
     } catch (err) {
       setError(err.message);
     } finally {
@@ -115,143 +178,188 @@ export default function TutorProfile() {
     }
   }
 
-  async function handleApproval() {
-    try {
-      setProfile(await simulateApproval(user));
-      setNotice("Demo: profile marked as verified.");
-    } catch (err) {
-      setError(err.message);
-    }
+  if (loading || !profile) {
+    return (
+      <DashboardLayout title="My tutor profile">
+        {loading ? (
+          <p className="text-slate-500">Loading your profile...</p>
+        ) : (
+          <div className="space-y-4">
+            <p role="alert" className={errorBox}>
+              {error || "Your profile could not be loaded."}
+            </p>
+            <button
+              type="button"
+              className={secondaryBtn}
+              onClick={() => window.location.reload()}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+      </DashboardLayout>
+    );
   }
+
+  const locked = profile.status === "pending";
+  const changed =
+    JSON.stringify(toTutorDraft(profile)) !== baseline;
 
   return (
     <DashboardLayout
       title="My tutor profile"
-      subtitle="This is what students see when they find you."
+      subtitle="Save your teaching details as a draft."
       actions={<StatusBadge status={profile.status} />}
     >
-      <form onSubmit={handleSubmit} className="mx-auto max-w-3xl space-y-6">
-        <section className={`${cardClass} space-y-5`}>
-          <h2 className="text-lg font-bold">About you</h2>
+      <form
+        onSubmit={handleSubmit}
+        className="mx-auto max-w-3xl space-y-6"
+      >
+        <div className="rounded-xl bg-blue-50 p-4 text-sm text-blue-900">
+          {locked
+            ? "Your profile is under review. Editing is temporarily disabled."
+            : profile.status === "verified"
+              ? "Saving changes will return this profile to draft and require verification again."
+              : "Drafts may be incomplete. Saving does not submit your profile for administrator review."}
+        </div>
 
-          <div>
-            <label htmlFor="headline" className={labelClass}>Headline</label>
-            <input
-              id="headline"
-              value={profile.headline}
-              onChange={(e) => set("headline", e.target.value)}
-              placeholder="e.g. Combined Maths specialist, 5 years of A/L teaching"
-              className={inputClass}
-            />
-          </div>
+        <fieldset
+          disabled={saving || locked}
+          className="min-w-0 space-y-6 disabled:opacity-70"
+        >
+          <section className={`${cardClass} space-y-5`}>
+            <h2 className="text-lg font-bold">About you</h2>
 
-          <div>
-            <label htmlFor="bio" className={labelClass}>Description</label>
-            <textarea
-              id="bio"
-              rows={4}
-              value={profile.bio}
-              onChange={(e) => set("bio", e.target.value)}
-              placeholder="Your teaching style, experience and what students can expect"
-              className={textareaClass}
-            />
-          </div>
-        </section>
-
-        <section className={`${cardClass} space-y-5`}>
-          <h2 className="text-lg font-bold">Teaching details</h2>
-
-          <ChipGroup
-            legend="Subjects"
-            options={SUBJECTS}
-            selected={profile.subjects}
-            onToggle={(v) => toggle("subjects", v)}
-          />
-
-          <ChipGroup
-            legend="Levels"
-            options={LEVELS}
-            selected={profile.levels}
-            onToggle={(v) => toggle("levels", v)}
-          />
-
-          <div className="max-w-xs">
-            <label htmlFor="rate" className={labelClass}>Hourly rate (LKR)</label>
-            <input
-              id="rate"
-              type="number"
-              min="0"
-              step="100"
-              value={profile.hourlyRate}
-              onChange={(e) => set("hourlyRate", e.target.value)}
-              placeholder="2000"
-              className={inputClass}
-            />
-          </div>
-        </section>
-
-        <section className={`${cardClass} space-y-5`}>
-          <h2 className="text-lg font-bold">Qualifications</h2>
-
-          <div className="flex gap-2">
-            <input
-              value={qualInput}
-              onChange={(e) => setQualInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  addQualification();
+            <div>
+              <label htmlFor="headline" className={labelClass}>
+                Headline
+              </label>
+              <input
+                id="headline"
+                className={inputClass}
+                maxLength={200}
+                value={profile.headline}
+                onChange={(event) =>
+                  update("headline", event.target.value)
                 }
-              }}
-              aria-label="Add a qualification"
-              placeholder="e.g. BSc Mathematics (Hons), University of Colombo"
-              className={inputClass}
-            />
-            <button type="button" onClick={addQualification} className={secondaryBtn}>
-              Add
-            </button>
-          </div>
+                placeholder="e.g. Mathematics tutor"
+              />
+            </div>
 
-          {profile.qualifications.length > 0 && (
-            <ul className="space-y-2">
-              {profile.qualifications.map((q, i) => (
-                <li key={`${q}-${i}`} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-2.5 text-sm">
-                  <span>{q}</span>
-                  <button
-                    type="button"
-                    onClick={() => set("qualifications", profile.qualifications.filter((_, idx) => idx !== i))}
-                    className="font-semibold text-red-700 hover:underline"
-                  >
-                    Remove
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+            <div>
+              <label htmlFor="bio" className={labelClass}>
+                Description
+              </label>
+              <textarea
+                id="bio"
+                className={textareaClass}
+                rows={5}
+                maxLength={5000}
+                value={profile.bio}
+                onChange={(event) =>
+                  update("bio", event.target.value)
+                }
+                placeholder="Your teaching style and experience"
+              />
+            </div>
 
-          <div>
-            <label htmlFor="docs" className={labelClass}>Qualification documents</label>
-            <input
-              id="docs"
-              type="file"
-              multiple
-              accept=".pdf,.png,.jpg,.jpeg"
-              onChange={handleFiles}
-              className="block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
-            />
-            <p className="mt-2 text-xs text-slate-500">
-              Certificates or transcripts (PDF, PNG or JPG). Only administrators can view them.
+            <div className="max-w-xs">
+              <label htmlFor="rate" className={labelClass}>
+                Hourly rate (LKR)
+              </label>
+              <input
+                id="rate"
+                className={inputClass}
+                type="number"
+                min="0"
+                max="99999999.99"
+                step="0.01"
+                value={profile.hourlyRate}
+                onChange={(event) =>
+                  update("hourlyRate", event.target.value)
+                }
+              />
+              <p className="mt-2 text-xs text-slate-500">
+                A draft can have a zero rate.
+              </p>
+            </div>
+          </section>
+
+          <section className={`${cardClass} space-y-5`}>
+            <h2 className="text-lg font-bold">
+              Subjects and academic levels
+            </h2>
+
+            <p className="text-sm text-slate-600">
+              Add each subject together with the level you teach.
+              For example: Mathematics — GCE O/L.
             </p>
 
-            {profile.documents.length > 0 && (
-              <ul className="mt-3 space-y-1 text-sm text-slate-700">
-                {profile.documents.map((d, i) => (
-                  <li key={`${d}-${i}`} className="flex items-center justify-between gap-3">
-                    <span>📄 {d}</span>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="subject" className={labelClass}>
+                  Subject
+                </label>
+                <input
+                  id="subject"
+                  className={inputClass}
+                  maxLength={100}
+                  value={subject}
+                  onChange={(event) => setSubject(event.target.value)}
+                  placeholder="Mathematics"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="academicLevel" className={labelClass}>
+                  Academic level
+                </label>
+                <input
+                  id="academicLevel"
+                  className={inputClass}
+                  maxLength={50}
+                  value={academicLevel}
+                  onChange={(event) =>
+                    setAcademicLevel(event.target.value)
+                  }
+                  placeholder="GCE O/L"
+                />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={addOffering}
+              className={secondaryBtn}
+            >
+              Add subject-level pair
+            </button>
+
+            {profile.offerings.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                No offerings added yet.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {profile.offerings.map((item, index) => (
+                  <li
+                    key={`${item.subject}-${item.academicLevel}`}
+                    className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm"
+                  >
+                    <span>
+                      {item.subject} — {item.academicLevel}
+                    </span>
                     <button
                       type="button"
-                      onClick={() => set("documents", profile.documents.filter((_, idx) => idx !== i))}
                       className="font-semibold text-red-700 hover:underline"
+                      onClick={() =>
+                        update(
+                          "offerings",
+                          profile.offerings.filter(
+                            (_, itemIndex) => itemIndex !== index
+                          )
+                        )
+                      }
                     >
                       Remove
                     </button>
@@ -259,23 +367,86 @@ export default function TutorProfile() {
                 ))}
               </ul>
             )}
-          </div>
-        </section>
+          </section>
 
-        {error && <p role="alert" className={errorBox}>{error}</p>}
-        {notice && <p role="status" className={successBox}>{notice}</p>}
+          <section className={`${cardClass} space-y-5`}>
+            <h2 className="text-lg font-bold">Qualifications</h2>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" disabled={saving} className={primaryBtn}>
-            {saving ? "Saving..." : "Save profile"}
-          </button>
+            <div>
+              <label htmlFor="qualification" className={labelClass}>
+                Qualification
+              </label>
+              <input
+                id="qualification"
+                className={inputClass}
+                maxLength={300}
+                value={qualification}
+                onChange={(event) =>
+                  setQualification(event.target.value)
+                }
+                placeholder="Your degree or professional qualification"
+              />
+            </div>
 
-          {USE_MOCK && profile.status !== "verified" && (
-            <button type="button" onClick={handleApproval} className={secondaryBtn}>
-              Demo: simulate admin approval
+            <button
+              type="button"
+              onClick={addQualification}
+              className={secondaryBtn}
+            >
+              Add qualification
             </button>
-          )}
-        </div>
+
+            <ul className="space-y-2">
+              {profile.qualifications.map((item, index) => (
+                <li
+                  key={`${item}-${index}`}
+                  className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm"
+                >
+                  <span>{item}</span>
+                  <button
+                    type="button"
+                    className="font-semibold text-red-700 hover:underline"
+                    onClick={() =>
+                      update(
+                        "qualifications",
+                        profile.qualifications.filter(
+                          (_, itemIndex) => itemIndex !== index
+                        )
+                      )
+                    }
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+
+            <p className="text-sm text-slate-500">
+              Certificate uploads and submission for verification
+              will be added in the next milestone.
+            </p>
+          </section>
+
+          <button
+            type="submit"
+            className={primaryBtn}
+            disabled={saving || locked || !changed}
+          >
+            {saving ? "Saving..." : "Save draft"}
+          </button>
+        </fieldset>
+
+        {error && (
+          <p role="alert" className={errorBox}>
+            {error}
+          </p>
+        )}
+
+        {notice && (
+          <p role="status" className={successBox}>
+            {notice}
+          </p>
+        )}
       </form>
     </DashboardLayout>
   );
