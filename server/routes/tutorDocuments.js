@@ -335,4 +335,232 @@ router.post(
   }
 );
 
+function validDocumentId(value) {
+  return (
+    /^[1-9]\d*$/.test(value) &&
+    Number.isSafeInteger(Number(value)) &&
+    Number(value) <= 2147483647
+  );
+}
+
+function validateStorageKey(value) {
+  const pattern =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(pdf|png|jpg)$/i;
+
+  if (typeof value !== 'string' || !pattern.test(value)) {
+    throw new Error('Invalid document storage key.');
+  }
+
+  return value;
+}
+
+// GET /api/tutor-documents/:id/download
+router.get('/:id/download', async (req, res) => {
+  if (!validDocumentId(req.params.id)) {
+    return res.status(400).json({
+      status: 'error',
+      message: 'Provide a valid document ID.',
+    });
+  }
+
+  try {
+    const [documents] = await pool.query(
+      `SELECT
+          d.id,
+          d.original_filename,
+          d.storage_key,
+          d.mime_type
+       FROM tutor_documents AS d
+       JOIN tutor_profiles AS p
+         ON p.id = d.tutor_profile_id
+       WHERE d.id = ?
+         AND p.user_id = ?`,
+      [req.params.id, req.user.id]
+    );
+
+    // Missing and other Tutors' documents return the same response.
+    if (documents.length === 0) {
+      return res.status(404).json({
+        status: 'error',
+        message: 'Document not found.',
+      });
+    }
+
+    const document = documents[0];
+    const storageKey = validateStorageKey(document.storage_key);
+
+    return res.download(
+      storageKey,
+      document.original_filename,
+      {
+        root: DOCUMENT_DIR,
+        dotfiles: 'deny',
+        headers: {
+          'Content-Type': document.mime_type,
+          'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': 'private, no-store',
+        },
+      },
+      (error) => {
+        if (!error) return;
+
+        console.error('Tutor document download failed:', error);
+
+        if (res.headersSent) {
+          res.destroy();
+          return;
+        }
+
+        const missing =
+          error.code === 'ENOENT' || error.status === 404;
+
+        res.status(missing ? 404 : 500).json({
+          status: 'error',
+          message: missing
+            ? 'The stored document is unavailable.'
+            : 'Unable to download the qualification document.',
+        });
+      }
+    );
+  } catch (error) {
+    console.error('Tutor document lookup failed:', error);
+
+    return res.status(500).json({
+      status: 'error',
+      message: 'Unable to download the qualification document.',
+    });
+  }
+});
+
+// DELETE /api/tutor-documents/:id
+router.delete('/:id', async (req, res) => {
+  if (!validDocumentId(req.params.id)) {
+    return res.status(400).json({
+      status: 'error',
+      message: 'Provide a valid document ID.',
+    });
+  }
+
+  let connection;
+  let transactionStarted = false;
+
+  try {
+    connection = await pool.getConnection();
+
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    const [profiles] = await connection.query(
+      `SELECT id, verification_status
+       FROM tutor_profiles
+       WHERE user_id = ?
+       FOR UPDATE`,
+      [req.user.id]
+    );
+
+    if (profiles.length === 0) {
+      throw httpError(404, 'Tutor profile not found.');
+    }
+
+    const profile = profiles[0];
+
+    const [documents] = await connection.query(
+      `SELECT id, storage_key
+       FROM tutor_documents
+       WHERE id = ?
+         AND tutor_profile_id = ?
+       FOR UPDATE`,
+      [req.params.id, profile.id]
+    );
+
+    if (documents.length === 0) {
+      throw httpError(404, 'Document not found.');
+    }
+
+    if (
+      !['draft', 'rejected'].includes(profile.verification_status)
+    ) {
+      throw httpError(
+        409,
+        'Documents can only be removed from draft or rejected applications.'
+      );
+    }
+
+    const storageKey = validateStorageKey(
+      documents[0].storage_key
+    );
+
+    await connection.query(
+      `DELETE FROM tutor_documents
+       WHERE id = ?
+         AND tutor_profile_id = ?`,
+      [req.params.id, profile.id]
+    );
+
+    await connection.query(
+      `UPDATE tutor_profiles
+       SET verification_status = 'draft',
+           is_verified = FALSE
+       WHERE id = ?`,
+      [profile.id]
+    );
+
+    await connection.commit();
+    transactionStarted = false;
+
+    // Remove the file only after its database reference is deleted.
+    let cleanupPending = false;
+
+    try {
+      await fs.unlink(path.join(DOCUMENT_DIR, storageKey));
+    } catch (error) {
+      if (error.code !== 'ENOENT') {
+        cleanupPending = true;
+        console.error(
+          'Deleted document requires private file cleanup:',
+          { storageKey, error }
+        );
+      }
+    }
+
+    return res.status(cleanupPending ? 202 : 200).json({
+      status: 'success',
+      message: cleanupPending
+        ? 'Document removed from the application. Private storage cleanup is pending.'
+        : 'Qualification document deleted.',
+      data: {
+        documentId: Number(req.params.id),
+        cleanupPending,
+      },
+    });
+  } catch (error) {
+    if (connection && transactionStarted) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error(
+          'Document deletion rollback failed:',
+          rollbackError
+        );
+      }
+    }
+
+    if ([404, 409].includes(error.status)) {
+      return res.status(error.status).json({
+        status: 'error',
+        message: error.message,
+      });
+    }
+
+    console.error('Tutor document deletion failed:', error);
+
+    return res.status(500).json({
+      status: 'error',
+      message: 'Unable to delete the qualification document.',
+    });
+  } finally {
+    if (connection) connection.release();
+  }
+});
+
 module.exports = router;
