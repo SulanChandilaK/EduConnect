@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import DashboardLayout from "../../components/dashboard/DashboardLayout";
 import StatusBadge from "../../components/ui/StatusBadge";
+import TutorDocuments from "../../components/tutor/TutorDocuments";
 import {
   cardClass,
   errorBox,
@@ -421,10 +422,7 @@ export default function TutorProfile() {
               ))}
             </ul>
 
-            <p className="text-sm text-slate-500">
-              Certificate uploads and submission for verification
-              will be added in the next milestone.
-            </p>
+
           </section>
 
           <button
@@ -435,6 +433,26 @@ export default function TutorProfile() {
             {saving ? "Saving..." : "Save draft"}
           </button>
         </fieldset>
+        <TutorDocuments
+          key={userId}
+          status={profile.status}
+          profileBusy={
+            saving ||
+            changed ||
+            Boolean(
+              subject.trim() ||
+              academicLevel.trim() ||
+              qualification.trim()
+            )
+          }
+          onDocumentsChanged={() => {
+            setProfile((current) => ({
+              ...current,
+              status: "draft",
+            }));
+            setNotice("");
+          }}
+        />
 
         {error && (
           <p role="alert" className={errorBox}>
