@@ -16,6 +16,7 @@ import { useAuth } from "../../context/AuthContext";
 import {
   getTutorProfile,
   saveTutorProfile,
+  submitTutorApplication,
   toTutorDraft,
 } from "../../services/tutorProfileService";
 
@@ -27,6 +28,7 @@ export default function TutorProfile() {
   const [baseline, setBaseline] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -167,7 +169,10 @@ export default function TutorProfile() {
     try {
       const saved = await saveTutorProfile(profile);
 
-      setProfile(saved);
+      setProfile({
+        ...saved,
+        latestApplication: profile.latestApplication ?? null,
+      });
       setBaseline(JSON.stringify(toTutorDraft(saved)));
       setNotice(
         "Draft saved to the database. It has not been submitted for verification."
@@ -176,6 +181,31 @@ export default function TutorProfile() {
       setError(err.message);
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleSubmitApplication() {
+    setError("");
+    setNotice("");
+
+    if (
+      !window.confirm(
+        "Submit your profile and documents for administrator review? You cannot edit them while the review is pending."
+      )
+    ) {
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      await submitTutorApplication();
+      setProfile((current) => ({ ...current, status: "pending" }));
+      setNotice("Application submitted. An administrator will review it.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -216,6 +246,18 @@ export default function TutorProfile() {
         onSubmit={handleSubmit}
         className="mx-auto max-w-3xl space-y-6"
       >
+        {profile.latestApplication?.status === "rejected" &&
+          ["draft", "rejected"].includes(profile.status) && (
+            <div role="alert" className={errorBox}>
+              <p className="font-semibold">Your last application was rejected.</p>
+              <p className="mt-1 whitespace-pre-wrap">
+                Reason: {profile.latestApplication.decisionReason}
+              </p>
+              <p className="mt-1">
+                Correct the issues, save your draft, and submit again.
+              </p>
+            </div>
+          )}
         <div className="rounded-xl bg-blue-50 p-4 text-sm text-blue-900">
           {locked
             ? "Your profile is under review. Editing is temporarily disabled."
@@ -225,7 +267,7 @@ export default function TutorProfile() {
         </div>
 
         <fieldset
-          disabled={saving || locked}
+          disabled={saving || submitting || locked}
           className="min-w-0 space-y-6 disabled:opacity-70"
         >
           <section className={`${cardClass} space-y-5`}>
@@ -438,6 +480,7 @@ export default function TutorProfile() {
           status={profile.status}
           profileBusy={
             saving ||
+            submitting ||
             changed ||
             Boolean(
               subject.trim() ||
@@ -453,6 +496,29 @@ export default function TutorProfile() {
             setNotice("");
           }}
         />
+
+        {["draft", "rejected"].includes(profile.status) && (
+          <section className={`${cardClass} space-y-3`}>
+            <h2 className="text-lg font-bold">Submit for review</h2>
+            <p className="text-sm text-slate-600">
+              Requires a headline, a rate above zero, a qualification, a subject and
+              level, and at least one document. Save any edits first.
+            </p>
+            <button
+              type="button"
+              className={primaryBtn}
+              disabled={
+                submitting ||
+                saving ||
+                changed ||
+                Boolean(subject.trim() || academicLevel.trim() || qualification.trim())
+              }
+              onClick={handleSubmitApplication}
+            >
+              {submitting ? "Submitting..." : "Submit application"}
+            </button>
+          </section>
+        )}
 
         {error && (
           <p role="alert" className={errorBox}>

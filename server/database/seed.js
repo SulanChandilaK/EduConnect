@@ -5,7 +5,13 @@ require('dotenv').config();
 async function seedAdmin() {
   try {
     const adminEmail = (process.env.ADMIN_EMAIL || 'admin@educonnect.com').trim().toLowerCase();
-    const adminPassword = process.env.ADMIN_PASSWORD || 'AdminPassword123!';
+    const adminPassword = process.env.ADMIN_PASSWORD;
+
+    if (!adminPassword || adminPassword.length < 12) {
+      console.error('Set ADMIN_PASSWORD (at least 12 characters) in .env first.');
+      process.exitCode = 1;
+      return;
+    }
     const adminName = 'EduConnect Administrator';
     const adminMobile = '+94 77 000 0001';
 
@@ -38,7 +44,7 @@ async function seedAdmin() {
     console.error('Error seeding admin account:', error.message);
   } finally {
     await pool.end();
-    process.exit(0);
+    process.exit(process.exitCode || 0);
   }
 }
 

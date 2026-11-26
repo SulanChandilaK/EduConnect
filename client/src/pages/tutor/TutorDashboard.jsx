@@ -98,8 +98,8 @@ export default function TutorDashboard() {
                 ? "Your profile has been submitted and is awaiting administrator review."
                 : profile.status === "verified"
                   ? "Your profile is verified. Real Student discovery is not connected yet."
-                  : profile.status === "rejected"
-                    ? "Your application was rejected. Update your draft before resubmitting when submission is available."
+                  : profile.latestApplication?.status === "rejected"
+                    ? `Your last application was rejected. Reason: ${profile.latestApplication.decisionReason}`
                     : "Your profile is a draft. Saving does not submit it for verification."}
             </p>
           </div>
