@@ -63,13 +63,22 @@ router.post('/register', async (req, res, next) => {
       });
     }
 
-    // 5. Validate role
-    const normalizedRole = role.toLowerCase();
-    const allowedRoles = ['student', 'tutor', 'admin'];
+    // 5. Public registration supports Student and Tutor accounts only.
+    if (typeof role !== 'string') {
+      return res.status(400).json({
+        status: 'error',
+        message: "Role must be 'student' or 'tutor'.",
+      });
+    }
+
+    const normalizedRole = role.trim().toLowerCase();
+    const allowedRoles = ['student', 'tutor'];
+
     if (!allowedRoles.includes(normalizedRole)) {
       return res.status(400).json({
         status: 'error',
-        message: "Role must be 'student', 'tutor', or 'admin'",
+        message:
+          "Public registration is available to student and tutor accounts only.",
       });
     }
 
