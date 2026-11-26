@@ -169,7 +169,10 @@ export default function TutorProfile() {
     try {
       const saved = await saveTutorProfile(profile);
 
-      setProfile(saved);
+      setProfile({
+        ...saved,
+        latestApplication: profile.latestApplication ?? null,
+      });
       setBaseline(JSON.stringify(toTutorDraft(saved)));
       setNotice(
         "Draft saved to the database. It has not been submitted for verification."
@@ -243,6 +246,18 @@ export default function TutorProfile() {
         onSubmit={handleSubmit}
         className="mx-auto max-w-3xl space-y-6"
       >
+        {profile.latestApplication?.status === "rejected" &&
+          ["draft", "rejected"].includes(profile.status) && (
+            <div role="alert" className={errorBox}>
+              <p className="font-semibold">Your last application was rejected.</p>
+              <p className="mt-1 whitespace-pre-wrap">
+                Reason: {profile.latestApplication.decisionReason}
+              </p>
+              <p className="mt-1">
+                Correct the issues, save your draft, and submit again.
+              </p>
+            </div>
+          )}
         <div className="rounded-xl bg-blue-50 p-4 text-sm text-blue-900">
           {locked
             ? "Your profile is under review. Editing is temporarily disabled."
