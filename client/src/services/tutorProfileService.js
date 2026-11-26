@@ -26,3 +26,7 @@ export async function saveTutorProfile(profile) {
 
   return data.profile;
 }
+
+export async function submitTutorApplication() {
+  return apiFetch("/tutors/me/submit", { method: "POST" });
+}
