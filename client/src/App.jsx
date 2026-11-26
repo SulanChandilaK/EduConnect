@@ -11,6 +11,8 @@ import TutorDetail from "./pages/student/TutorDetail";
 import TutorDashboard from "./pages/tutor/TutorDashboard";
 import TutorProfile from "./pages/tutor/TutorProfile";
 import TutorAvailability from "./pages/tutor/TutorAvailability";
+import AdminApplications from "./pages/admin/AdminApplications";
+import AdminApplicationDetail from "./pages/admin/AdminApplicationDetail";
 
 function NotFoundPage() {
   return (
@@ -38,6 +40,9 @@ const student = (page) => (
 );
 const tutor = (page) => (
   <ProtectedRoute roles={["tutor"]}>{page}</ProtectedRoute>
+);
+const admin = (page) => (
+  <ProtectedRoute roles={["admin"]}>{page}</ProtectedRoute>
 );
 
 export default function App() {
@@ -75,6 +80,13 @@ export default function App() {
       <Route path="/tutor" element={tutor(<TutorDashboard />)} />
       <Route path="/tutor/profile" element={tutor(<TutorProfile />)} />
       <Route path="/tutor/availability" element={tutor(<TutorAvailability />)} />
+
+      {/* Admin */}
+      <Route path="/admin" element={admin(<AdminApplications />)} />
+      <Route
+        path="/admin/applications/:id"
+        element={admin(<AdminApplicationDetail />)}
+      />
 
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

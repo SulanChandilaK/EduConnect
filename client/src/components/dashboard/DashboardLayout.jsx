@@ -13,6 +13,9 @@ const NAV = {
     { to: "/tutor/profile", label: "My profile" },
     { to: "/tutor/availability", label: "Availability" },
   ],
+  admin: [
+    { to: "/admin", label: "Tutor applications" }
+  ],
 };
 
 export default function DashboardLayout({ title, subtitle, actions, children }) {
