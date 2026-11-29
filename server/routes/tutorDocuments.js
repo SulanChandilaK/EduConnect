@@ -20,6 +20,10 @@ const DOCUMENT_DIR = path.join(
   'tutor-documents'
 );
 
+// Windows doesn't expose POSIX permission bits (Node reports 0o666 for
+// directories), so the owner-only mode check only applies on POSIX systems.
+const SUPPORTS_POSIX_PERMISSIONS = process.platform !== 'win32';
+
 const parseUpload = multer({
   storage: multer.memoryStorage(),
   limits: {
@@ -194,7 +198,7 @@ router.post(
       if (
         !directory.isDirectory() ||
         directory.isSymbolicLink() ||
-        (directory.mode & 0o077) !== 0
+        (SUPPORTS_POSIX_PERMISSIONS && (directory.mode & 0o077) !== 0)
       ) {
         throw new Error(
           'Document directory must be a private directory with owner-only permissions.'
