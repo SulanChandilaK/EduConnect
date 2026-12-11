@@ -6,13 +6,13 @@ import { MOCK_TUTORS } from "../mocks/tutors";
  * false = calls the real endpoints below (once the backend devs build them)
  *
  * Endpoints the backend needs to provide (share this list with them):
- *   GET   /tutors?subject=&level=&maxPrice=&minRating=&day=   -> verified tutors only
+ *   GET   /tutors?subject=&level=&maxPrice=&day=   -> verified tutors only
  *   GET   /tutors/:id
- *   GET   /tutors/me                -> logged-in tutor's profile
- *   PUT   /tutors/me                -> save profile + availability
+ *   GET   /tutors/me/availability   -> { availability: { Monday: ["16:00"] } }
+ *   PUT   /tutors/me/availability   -> same shape; must NOT reset verification
  *   POST  /bookings                 -> { tutorId, subject, date, time, note }
  *   GET   /bookings/me              -> bookings of the logged-in student or tutor
- *   PATCH /bookings/:id             -> { status: "accepted" | "declined" | "completed" }
+ *   PATCH /bookings/:id             -> { status: "accepted" | "declined" }
  *   GET   /bookings/booked-slots?tutorId=&date=   -> ["16:00", ...]
  */
 export const USE_MOCK = true;
@@ -20,7 +20,7 @@ export const USE_MOCK = true;
 const PROFILES_KEY = "mock_tutor_profiles";
 const BOOKINGS_KEY = "mock_bookings";
 
-const delay = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
+const delay = (ms = 400) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function read(key, fallback) {
   try {
@@ -78,7 +78,7 @@ export async function getTutors(filters = {}) {
     .filter((t) => !maxPrice || Number(t.hourlyRate) <= Number(maxPrice))
     .filter((t) => !minRating || t.rating >= Number(minRating))
     .filter((t) => !day || (t.availability[day] ?? []).length > 0)
-    .sort((a, b) => b.rating - a.rating || a.hourlyRate - b.hourlyRate);
+    .sort((a, b) => a.hourlyRate - b.hourlyRate);
 }
 
 export async function getTutorById(id) {
@@ -126,6 +126,38 @@ export async function simulateApproval(user) {
   profiles[user.id].status = "verified";
   write(PROFILES_KEY, profiles);
   return profiles[user.id];
+}
+
+/* ---------------- Availability ---------------- */
+
+export async function getMyAvailability(user) {
+  if (!USE_MOCK) return (await apiFetch("/tutors/me/availability")).availability;
+
+  await delay(150);
+  return read(PROFILES_KEY, {})[user.id]?.availability ?? {};
+}
+
+// `profile` is the real tutor profile; mock mode copies it so students can find this tutor
+export async function saveMyAvailability(user, availability, profile) {
+  if (!USE_MOCK) {
+    const body = { availability };
+    return (await apiFetch("/tutors/me/availability", { method: "PUT", body })).availability;
+  }
+
+  await delay();
+  const profiles = read(PROFILES_KEY, {});
+  const offerings = profile?.offerings ?? [];
+  profiles[user.id] = {
+    ...emptyProfile(user),
+    ...profile,
+    id: `u${user.id}`,
+    fullName: user.fullName,
+    subjects: [...new Set(offerings.map((o) => o.subject))],
+    levels: [...new Set(offerings.map((o) => o.academicLevel))],
+    availability,
+  };
+  write(PROFILES_KEY, profiles);
+  return availability;
 }
 
 /* ---------------- Bookings ---------------- */

@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import DashboardLayout from "../../components/dashboard/DashboardLayout";
 import StatusBadge from "../../components/ui/StatusBadge";
+import WifiLoader from "../../components/ui/WifiLoader";
 import {
   cardClass,
   errorBox,
   inputClass,
+  interactiveCardClass,
   labelClass,
-  secondaryBtn,
+  primaryBtn,
 } from "../../components/ui/styles";
 import { DAYS, LEVELS, SUBJECTS } from "../../mocks/tutors";
 import { getTutors } from "../../services/tutorService";
@@ -21,50 +23,118 @@ const EMPTY_FILTERS = {
   day: "",
 };
 
+const FILTER_LABELS = {
+  subject: "Subject",
+  level: "Level",
+  maxPrice: "Max LKR",
+  minRating: "Min Rating",
+  day: "Day",
+};
+
 function TutorCard({ tutor }) {
+  const [imgError, setImgError] = useState(false);
+  const initial = tutor.fullName
+    .replace(/^(Eng\.|Dr\.|Mr\.|Ms\.)\s*/, "")
+    .charAt(0);
+
   return (
-    <article className={`${cardClass} flex flex-col`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div
-            aria-hidden="true"
-            className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-blue-100 text-lg font-bold text-blue-700"
-          >
-            {tutor.fullName.replace(/^(Eng\.|Dr\.|Mr\.|Ms\.)\s*/, "").charAt(0)}
-          </div>
-          <div>
-            <h3 className="font-semibold leading-tight">{tutor.fullName}</h3>
-            <p className="mt-0.5 text-sm text-slate-600">{tutor.subjects.join(", ")}</p>
-          </div>
+    <article className={`${interactiveCardClass} flex flex-col overflow-hidden p-0`}>
+      {/* Brand Blue Studio Portrait Header */}
+      <div className="relative h-36 w-full overflow-hidden bg-linear-to-br from-blue-600 via-blue-700 to-blue-900">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 text-white opacity-12"
+          style={{
+            backgroundImage: "radial-gradient(currentColor 1px, transparent 1px)",
+            backgroundSize: "14px 14px",
+          }}
+        />
+        <div className="absolute right-3 top-3 z-20">
+          <StatusBadge status="verified" />
         </div>
-        <StatusBadge status="verified" />
+
+        {tutor.photo && !imgError ? (
+          <img
+            src={tutor.photo}
+            alt={tutor.fullName}
+            onError={() => setImgError(true)}
+            className="relative z-10 mx-auto h-full w-full object-cover object-top"
+          />
+        ) : (
+          <div className="relative z-10 flex h-full items-center justify-center">
+            <div
+              aria-hidden="true"
+              className="grid h-16 w-16 place-items-center rounded-2xl bg-white/15 text-2xl font-extrabold text-white ring-1 ring-white/25 backdrop-blur-xs"
+            >
+              {initial}
+            </div>
+          </div>
+        )}
       </div>
 
-      <p className="mt-4 flex-1 text-sm leading-6 text-slate-600">{tutor.headline}</p>
-
-      <p className="mt-3 text-sm text-slate-500">{tutor.levels.join(" · ")}</p>
-
-      <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
+      <div className="flex flex-1 flex-col p-5">
         <div>
-          <p className="text-sm font-semibold">
-            {tutor.reviewCount > 0 ? `★ ${tutor.rating.toFixed(1)}` : "New tutor"}
-            {tutor.reviewCount > 0 && (
-              <span className="font-normal text-slate-500"> ({tutor.reviewCount})</span>
-            )}
+          <h3 className="text-base font-bold leading-snug text-slate-900">
+            {tutor.fullName}
+          </h3>
+          <p className="mt-1 text-xs font-semibold text-blue-700">
+            {tutor.subjects.join(" · ")}
           </p>
-          <p className="text-sm font-bold">{formatLKR(tutor.hourlyRate)} / hr</p>
         </div>
 
-        <Link to={`/student/tutors/${tutor.id}`} className={secondaryBtn}>
-          View profile
-        </Link>
+        <p className="mt-3 flex-1 text-sm leading-6 text-slate-600">
+          {tutor.headline}
+        </p>
+
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {tutor.levels.map((lvl) => (
+            <span
+              key={lvl}
+              className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+            >
+              {lvl}
+            </span>
+          ))}
+        </div>
+
+        <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
+          <div>
+            <p className="text-xs font-semibold text-slate-700">
+              {tutor.reviewCount > 0 ? (
+                <>
+                  <span className="text-amber-500">★</span>{" "}
+                  {tutor.rating.toFixed(1)}
+                  <span className="font-normal text-slate-500">
+                    {" "}
+                    ({tutor.reviewCount})
+                  </span>
+                </>
+              ) : (
+                "New tutor"
+              )}
+            </p>
+            <p className="mt-0.5 text-sm font-extrabold text-slate-900">
+              {formatLKR(tutor.hourlyRate)}{" "}
+              <span className="text-xs font-normal text-slate-500">/ hr</span>
+            </p>
+          </div>
+
+          <Link to={`/student/tutors/${tutor.id}`} className={primaryBtn}>
+            View profile
+          </Link>
+        </div>
       </div>
     </article>
   );
 }
 
 export default function FindTutors() {
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [searchParams] = useSearchParams();
+  const [filters, setFilters] = useState(() => ({
+    ...EMPTY_FILTERS,
+    subject: searchParams.get("subject") || "",
+    level: searchParams.get("level") || "",
+  }));
   const [tutors, setTutors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -88,10 +158,12 @@ export default function FindTutors() {
     return (event) => setFilters({ ...filters, [field]: event.target.value });
   }
 
+  const activeFilters = Object.entries(filters).filter(([, val]) => Boolean(val));
+
   return (
     <DashboardLayout
       title="Find a tutor"
-      subtitle="Search verified tutors by subject, level, price, rating and availability."
+      subtitle="Search verified Sri Lankan tutors by subject, level, price, rating and availability."
     >
       <form
         onSubmit={(e) => e.preventDefault()}
@@ -152,36 +224,74 @@ export default function FindTutors() {
         </div>
       </form>
 
-      <div className="mt-6 flex items-center justify-between">
-        <p className="text-sm text-slate-600" aria-live="polite">
-          {loading ? "Searching..." : `${tutors.length} tutor${tutors.length === 1 ? "" : "s"} found`}
-        </p>
+      {/* Active filter chips & result count */}
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-sm font-medium text-slate-600" aria-live="polite">
+            {loading
+              ? "Searching verified tutors..."
+              : `${tutors.length} tutor${tutors.length === 1 ? "" : "s"} found`}
+          </p>
 
-        <button
-          type="button"
-          onClick={() => setFilters(EMPTY_FILTERS)}
-          className="text-sm font-semibold text-blue-700 hover:underline"
-        >
-          Clear filters
-        </button>
+          {activeFilters.map(([key, val]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setFilters({ ...filters, [key]: "" })}
+              className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 ring-1 ring-blue-200 transition hover:bg-blue-100"
+            >
+              <span>
+                {FILTER_LABELS[key]}: {key === "maxPrice" ? `LKR ${val}` : val}
+              </span>
+              <span aria-hidden="true">×</span>
+            </button>
+          ))}
+        </div>
+
+        {activeFilters.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setFilters(EMPTY_FILTERS)}
+            className="text-sm font-semibold text-blue-700 hover:underline"
+          >
+            Clear all filters
+          </button>
+        )}
       </div>
 
       {error && <p className={`${errorBox} mt-4`}>{error}</p>}
 
-      {!loading && !error && tutors.length === 0 && (
-        <div className={`${cardClass} mt-4 text-center`}>
-          <p className="font-medium">No tutors match these filters</p>
-          <p className="mt-1 text-sm text-slate-600">
-            Try a different subject, day or price range.
-          </p>
+      {loading && (
+        <div className="mt-10 flex justify-center py-8">
+          <WifiLoader text="Searching" />
         </div>
       )}
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {tutors.map((tutor) => (
-          <TutorCard key={tutor.id} tutor={tutor} />
-        ))}
-      </div>
+      {!loading && !error && tutors.length === 0 && (
+        <div className={`${cardClass} mt-4 py-12 text-center`}>
+          <p className="text-base font-bold text-slate-900">
+            No tutors match these filters
+          </p>
+          <p className="mt-1.5 text-sm text-slate-600">
+            Try removing a filter or choosing a different subject, day, or price range.
+          </p>
+          <button
+            type="button"
+            onClick={() => setFilters(EMPTY_FILTERS)}
+            className={`${primaryBtn} mt-5`}
+          >
+            Reset filters
+          </button>
+        </div>
+      )}
+
+      {!loading && tutors.length > 0 && (
+        <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {tutors.map((tutor) => (
+            <TutorCard key={tutor.id} tutor={tutor} />
+          ))}
+        </div>
+      )}
     </DashboardLayout>
   );
 }

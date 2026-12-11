@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import DashboardLayout from "../../components/dashboard/DashboardLayout";
 import StatusBadge from "../../components/ui/StatusBadge";
+import { ListRowSkeleton, Spinner, StatCardSkeleton } from "../../components/ui/Skeleton";
 import {
   cardClass,
+  dangerBtn,
   errorBox,
   primaryBtn,
   secondaryBtn,
@@ -11,27 +13,21 @@ import {
 import { useAuth } from "../../context/AuthContext";
 import {
   getMyBookings,
+  getMyTutorProfile,
   updateBookingStatus,
 } from "../../services/tutorService";
-import { getTutorProfile } from "../../services/tutorProfileService";
 import { formatDate, formatLKR, formatTime } from "../../utils/format";
 
-function StatCard({ label, value }) {
-  return (
-    <div className={cardClass}>
-      <p className="text-sm font-medium text-slate-500">{label}</p>
-      <p className="mt-2 text-3xl font-bold tracking-tight">{value}</p>
-    </div>
-  );
-}
-
-function profileIsComplete(profile) {
-  return Boolean(
-    profile.headline?.trim() &&
-    profile.offerings?.length > 0 &&
-    Number(profile.hourlyRate) > 0 &&
-    profile.qualifications?.length > 0
-  );
+function computeProfileCompletion(profile) {
+  if (!profile) return 15;
+  let score = 20; // base account
+  if (profile.headline?.trim()) score += 15;
+  if (profile.bio?.trim()) score += 15;
+  if (profile.subjects?.length > 0) score += 15;
+  if (profile.levels?.length > 0) score += 10;
+  if (Number(profile.hourlyRate) > 0) score += 15;
+  if (profile.qualifications?.length > 0) score += 10;
+  return Math.min(100, score);
 }
 
 export default function TutorDashboard() {
@@ -42,31 +38,40 @@ export default function TutorDashboard() {
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState(null);
 
-  const load = useCallback(async () => {
-    try {
-      const [p, b] = await Promise.all([
-        getTutorProfile(),
-        getMyBookings(user),
-      ]);
-      setProfile(p);
-      setBookings(b);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
+  useEffect(() => {
+    let ignore = false;
+    setLoading(true);
+    setError("");
+
+    Promise.all([
+      getMyTutorProfile(user).catch(() => null),
+      getMyBookings(user).catch(() => []),
+    ])
+      .then(([prof, list]) => {
+        if (ignore) return;
+        setProfile(prof);
+        setBookings(list);
+      })
+      .catch((err) => {
+        if (!ignore) setError(err.message);
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false);
+      });
+
+    return () => {
+      ignore = true;
+    };
   }, [user]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  async function changeStatus(id, status) {
-    setBusyId(id);
+  async function decide(bookingId, status) {
+    setBusyId(`${bookingId}-${status}`);
     setError("");
     try {
-      await updateBookingStatus(id, status);
-      await load();
+      const updated = await updateBookingStatus(bookingId, status);
+      setBookings((prev) =>
+        prev.map((b) => (b.id === bookingId ? { ...b, status: updated.status } : b))
+      );
     } catch (err) {
       setError(err.message);
     } finally {
@@ -75,111 +80,155 @@ export default function TutorDashboard() {
   }
 
   const pending = bookings.filter((b) => b.status === "pending");
-  const upcoming = bookings.filter((b) => b.status === "accepted");
-  const completed = bookings.filter((b) => b.status === "completed");
-  const earnings = completed.reduce((sum, b) => sum + Number(b.hourlyRate || 0), 0);
+  const confirmed = bookings.filter((b) => b.status === "accepted");
+  const completion = computeProfileCompletion(profile);
 
   return (
     <DashboardLayout
-      title={`Welcome, ${user.fullName.split(" ")[0]}`}
-      subtitle="Manage your profile, availability and booking requests."
+      title={`Welcome back, ${user.fullName}`}
+      subtitle="Manage your teaching profile, weekly availability and student requests."
+      actions={
+        <div className="flex flex-wrap gap-2.5">
+          <Link to="/tutor/profile" className={secondaryBtn}>
+            Edit profile
+          </Link>
+          <Link to="/tutor/availability" className={primaryBtn}>
+            Manage schedule
+          </Link>
+        </div>
+      }
     >
       {error && <p className={`${errorBox} mb-6`}>{error}</p>}
 
-      {!loading && profile && (
-        <section className={`${cardClass} mb-8 flex flex-wrap items-center justify-between gap-4`}>
-          <div>
-            <div className="flex items-center gap-3">
-              <h2 className="text-lg font-bold">Profile status</h2>
-              <StatusBadge status={profile.status} />
+      {/* Profile Completeness Progress Card */}
+      {!loading && profile?.status !== "verified" && (
+        <section className={`${cardClass} mb-6 border-blue-200 bg-blue-50/40`}>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2.5">
+                <h2 className="text-base font-bold text-slate-900">
+                  Verification readiness
+                </h2>
+                <StatusBadge status={profile?.status || "draft"} />
+              </div>
+              <p className="mt-1 text-sm text-slate-600">
+                Complete your subjects, hourly rate, bio, and qualification documents to get listed publicly.
+              </p>
             </div>
-            <p className="mt-1 text-sm text-slate-600">
-              {profile.status === "pending"
-                ? "Your profile has been submitted and is awaiting administrator review."
-                : profile.status === "verified"
-                  ? "Your profile is verified. Real Student discovery is not connected yet."
-                  : profile.latestApplication?.status === "rejected"
-                    ? `Your last application was rejected. Reason: ${profile.latestApplication.decisionReason}`
-                    : "Your profile is a draft. Saving does not submit it for verification."}
-            </p>
+            <Link to="/tutor/profile" className={primaryBtn}>
+              Complete profile
+            </Link>
           </div>
 
-          <div className="flex gap-3">
-            <Link to="/tutor/profile" className={primaryBtn}>
-              {profileIsComplete(profile) ? "Edit profile" : "Complete profile"}
-            </Link>
-            <Link to="/tutor/availability" className={secondaryBtn}>
-              Set availability
-            </Link>
+          <div className="mt-4">
+            <div className="mb-1.5 flex justify-between text-xs font-semibold text-slate-700">
+              <span>Profile completeness</span>
+              <span>{completion}%</span>
+            </div>
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
+              <div
+                className="h-full rounded-full bg-blue-600 transition-all duration-500"
+                style={{ width: `${completion}%` }}
+              />
+            </div>
           </div>
         </section>
       )}
 
-      <p className="mb-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
-        Profile status uses the real database. Booking requests, session
-        statistics, and earnings below are still demo data.
-      </p>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="New requests" value={pending.length} />
-        <StatCard label="Upcoming sessions" value={upcoming.length} />
-        <StatCard label="Completed sessions" value={completed.length} />
-        <StatCard label="Earnings (before commission)" value={formatLKR(earnings)} />
-      </div>
-
-      <section className={`${cardClass} mt-8`}>
-        <h2 className="text-lg font-bold">Booking requests</h2>
-
+      {/* KPI Cards */}
+      <section aria-label="Tutor summary" className="grid gap-4 sm:grid-cols-3">
         {loading ? (
-          <p className="mt-4 text-slate-500">Loading...</p>
-        ) : bookings.length === 0 ? (
-          <p className="mt-4 rounded-xl bg-slate-50 p-6 text-center text-slate-600">
-            No booking requests yet. Once your profile is verified, students can book you.
-          </p>
+          <>
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+          </>
         ) : (
+          <>
+            <div className={cardClass}>
+              <p className="text-sm font-medium text-slate-600">Profile status</p>
+              <div className="mt-3">
+                <StatusBadge status={profile?.status || "draft"} />
+              </div>
+            </div>
+
+            <div className={cardClass}>
+              <p className="text-sm font-medium text-slate-600">Pending requests</p>
+              <p className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900">
+                {pending.length}
+              </p>
+            </div>
+
+            <div className={cardClass}>
+              <p className="text-sm font-medium text-slate-600">Confirmed sessions</p>
+              <p className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900">
+                {confirmed.length}
+              </p>
+            </div>
+          </>
+        )}
+      </section>
+
+      {/* Incoming Booking Requests */}
+      <section className={`${cardClass} mt-6`}>
+        <h2 className="text-lg font-bold text-slate-900">Student booking requests</h2>
+
+        {loading && (
+          <div className="mt-4">
+            <ListRowSkeleton count={3} />
+          </div>
+        )}
+
+        {!loading && bookings.length === 0 && (
+          <p className="mt-4 rounded-xl bg-slate-50 p-6 text-sm text-slate-600">
+            No student booking requests yet. Make sure your profile is verified and your weekly schedule has open slots.
+          </p>
+        )}
+
+        {!loading && bookings.length > 0 && (
           <ul className="mt-4 divide-y divide-slate-200">
             {bookings.map((b) => (
-              <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
+              <li
+                key={b.id}
+                className="flex flex-wrap items-center justify-between gap-4 py-4"
+              >
                 <div>
-                  <p className="font-semibold">{b.studentName}</p>
-                  <p className="text-sm text-slate-600">
-                    {b.subject} · {formatDate(b.date)} at {formatTime(b.time)}
+                  <p className="font-bold text-slate-900">
+                    {b.subject} — {b.studentName || "Student"}
                   </p>
-                  {b.note && <p className="mt-1 text-sm text-slate-500">“{b.note}”</p>}
+                  <p className="mt-1 text-sm text-slate-600">
+                    {formatDate(b.date)} at {formatTime(b.time)} ·{" "}
+                    {formatLKR(b.hourlyRate)}/hr
+                  </p>
+                  {b.note && (
+                    <p className="mt-1 text-xs text-slate-500">Note: {b.note}</p>
+                  )}
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <StatusBadge status={b.status} />
-
-                  {b.status === "pending" && (
+                <div className="flex items-center gap-2.5">
+                  {b.status === "pending" ? (
                     <>
                       <button
                         type="button"
-                        disabled={busyId === b.id}
-                        onClick={() => changeStatus(b.id, "accepted")}
-                        className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                        disabled={busyId !== null}
+                        onClick={() => decide(b.id, "accepted")}
+                        className={primaryBtn}
                       >
+                        {busyId === `${b.id}-accepted` && <Spinner />}
                         Accept
                       </button>
                       <button
                         type="button"
-                        disabled={busyId === b.id}
-                        onClick={() => changeStatus(b.id, "declined")}
-                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                        disabled={busyId !== null}
+                        onClick={() => decide(b.id, "declined")}
+                        className={dangerBtn}
                       >
+                        {busyId === `${b.id}-declined` && <Spinner />}
                         Decline
                       </button>
                     </>
-                  )}
-
-                  {b.status === "accepted" && (
-                    <button
-                      type="button"
-                      disabled={busyId === b.id}
-                      onClick={() => changeStatus(b.id, "completed")}
-                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-                    >
-                      Mark completed
-                    </button>
+                  ) : (
+                    <StatusBadge status={b.status} />
                   )}
                 </div>
               </li>
