@@ -4,6 +4,7 @@ require('dotenv').config();
 
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
+const tutorSearchRoutes = require('./routes/tutorSearch');
 const tutorRoutes = require('./routes/tutors');
 const tutorDocumentRoutes = require('./routes/tutorDocuments');
 const adminRoutes = require('./routes/admin');
@@ -33,6 +34,7 @@ app.get('/api/health', (req, res) => {
 // Authentication Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/tutors', tutorSearchRoutes);
 app.use('/api/tutors', tutorRoutes);
 app.use('/api/tutor-documents', tutorDocumentRoutes);
 app.use('/api/admin', adminRoutes);
