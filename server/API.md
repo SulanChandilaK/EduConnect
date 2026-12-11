@@ -234,3 +234,18 @@ To import into Postman:
 3. Select `server/postman/EduConnect.postman_collection.json`.
 4. The collection variable `baseUrl` is set to `http://localhost:5000/api`.
 5. The `token` collection variable can be set to test protected requests like `GET /auth/me`.
+
+### Tutors
+
+#### `GET /tutors`
+Search verified tutors. Only tutors with an approved profile and an active account are returned.
+
+- **Authentication:** Required (Bearer Token, any role)
+- **Query Parameters (all optional):**
+  - `subject` (string): exact subject, e.g. `ICT`
+  - `level` (string): exact academic level, e.g. `GCE A/L`
+  - `minPrice`, `maxPrice` (number): hourly rate range
+  - `sort` (string): `newest` (default), `price_asc`, `price_desc`
+  - `page` (number, default 1), `limit` (number, default 12, max 50)
+- **Success Response (200 OK):** `data.tutors` (array with `id`, `fullName`, `headline`, `bio`, `hourlyRate`, `subjects`, `levels`, `rating`, `reviewCount`) and `data.pagination` (`page`, `limit`, `total`, `totalPages`)
+- **Error Response (400):** invalid `minPrice` or `maxPrice`
