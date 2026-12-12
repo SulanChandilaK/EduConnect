@@ -1,89 +1,109 @@
-import { Link, NavLink, useNavigate } from "react-router";
+import { Link, NavLink } from "react-router";
 import { useAuth } from "../../context/AuthContext";
+import ProfileMenu from "../ui/ProfileMenu";
 import { focusRing } from "../ui/styles";
 
-const NAV = {
+const NAV_BY_ROLE = {
   student: [
-    { to: "/student", label: "Dashboard", end: true },
+    { to: "/student", label: "Overview", end: true },
     { to: "/student/tutors", label: "Find tutors" },
     { to: "/student/profile", label: "My profile" },
   ],
   tutor: [
-    { to: "/tutor", label: "Dashboard", end: true },
-    { to: "/tutor/profile", label: "My profile" },
+    { to: "/tutor", label: "Overview", end: true },
+    { to: "/tutor/profile", label: "Teaching profile" },
     { to: "/tutor/availability", label: "Availability" },
   ],
   admin: [
-    { to: "/admin", label: "Tutor applications" }
+    { to: "/admin", label: "Tutor applications", end: true },
   ],
 };
 
 export default function DashboardLayout({ title, subtitle, actions, children }) {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-  const links = NAV[user?.role] ?? [];
-
-  async function handleLogout() {
-    await logout();
-    navigate("/login", { replace: true });
-  }
+  const { user } = useAuth();
+  const links = NAV_BY_ROLE[user?.role] ?? [];
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
-          <Link to="/" className={`rounded ${focusRing}`}>
-            <img
-              src="/educonnect-horizontal-color.svg"
-              alt="EduConnect"
-              className="h-8 w-auto"
-            />
-          </Link>
-
-          <div className="flex items-center gap-3 text-sm">
-            <span className="hidden font-medium sm:inline">{user?.fullName}</span>
-            <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold capitalize text-blue-700">
-              {user?.role}
-            </span>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className={`rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 transition hover:bg-slate-50 ${focusRing}`}
+    <div className="flex min-h-screen flex-col bg-slate-50 font-sans text-slate-900">
+      {/* Identical bg-slate-50/90 glass header, h-20 height, & h-12 logo as public Navbar */}
+      <header className="sticky top-0 z-30 h-20 shrink-0 border-b border-blue-100/90 bg-slate-50/90 shadow-2xs backdrop-blur-md">
+        <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-6 sm:px-10">
+          <div className="flex items-center gap-8">
+            <Link
+              to="/"
+              aria-label="EduConnect home"
+              className={`flex shrink-0 items-center rounded-xl transition-transform duration-150 hover:scale-[1.01] ${focusRing}`}
             >
-              Log out
-            </button>
+              <img
+                src="/educonnect-horizontal-color.svg"
+                alt="EduConnect"
+                className="h-11 w-auto object-contain sm:h-12"
+              />
+            </Link>
+
+            <nav aria-label="Dashboard navigation" className="hidden items-center gap-1.5 md:flex">
+              {links.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    `rounded-xl px-3.5 py-2 text-sm font-semibold transition-all ${focusRing} ${
+                      isActive
+                        ? "bg-blue-600 text-white shadow-xs"
+                        : "text-slate-600 hover:bg-blue-100/60 hover:text-blue-700"
+                    }`
+                  }
+                >
+                  {item.label}
+                </NavLink>
+              ))}
+            </nav>
           </div>
+
+          {/* Identical Card-Style Profile Dropdown */}
+          <ProfileMenu />
         </div>
 
-        <nav
-          aria-label="Dashboard"
-          className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 sm:px-6"
-        >
-          {links.map((link) => (
-            <NavLink
-              key={link.to}
-              to={link.to}
-              end={link.end}
-              className={({ isActive }) =>
-                `whitespace-nowrap border-b-2 px-3 py-3 text-sm font-semibold transition-colors ${focusRing} ${isActive
-                  ? "border-blue-600 text-blue-700"
-                  : "border-transparent text-slate-600 hover:text-slate-900"
-                }`
-              }
-            >
-              {link.label}
-            </NavLink>
-          ))}
-        </nav>
+        {/* Mobile sub-navigation bar for dashboard routes */}
+        {links.length > 0 && (
+          <nav
+            aria-label="Mobile dashboard navigation"
+            className="flex items-center gap-1.5 overflow-x-auto border-b border-slate-200 bg-white px-6 py-2 md:hidden"
+          >
+            {links.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) =>
+                  `shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    isActive
+                      ? "bg-blue-600 text-white"
+                      : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                  }`
+                }
+              >
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+        )}
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-8 pt-12 sm:px-10 md:pt-8">
+        <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-            {subtitle && <p className="mt-1 text-slate-600">{subtitle}</p>}
+            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+              {title}
+            </h1>
+            {subtitle && (
+              <p className="mt-1.5 text-sm leading-6 text-slate-600 sm:text-base">
+                {subtitle}
+              </p>
+            )}
           </div>
-          {actions}
+          {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
         </div>
 
         {children}

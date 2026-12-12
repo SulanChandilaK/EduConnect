@@ -2,112 +2,121 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import DashboardLayout from "../../components/dashboard/DashboardLayout";
 import StatusBadge from "../../components/ui/StatusBadge";
-import { cardClass, errorBox, secondaryBtn } from "../../components/ui/styles";
+import { ListRowSkeleton } from "../../components/ui/Skeleton";
+import { cardClass, errorBox, primaryBtn } from "../../components/ui/styles";
 import { getApplications } from "../../services/adminService";
+import { formatDate, formatLKR } from "../../utils/format";
 
 const TABS = [
-  { value: "pending", label: "Pending" },
-  { value: "approved", label: "Approved" },
+  { value: "pending", label: "Pending review" },
+  { value: "verified", label: "Verified" },
   { value: "rejected", label: "Rejected" },
 ];
 
 export default function AdminApplications() {
-  const [status, setStatus] = useState("pending");
+  const [statusFilter, setStatusFilter] = useState("pending");
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let ignore = false;
-
     setLoading(true);
     setError("");
 
-    getApplications(status)
-      .then((items) => {
-        if (!ignore) setApplications(items);
-      })
-      .catch((err) => {
-        if (!ignore) {
-          setApplications([]);
-          setError(err.message);
-        }
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false);
-      });
+    getApplications(statusFilter)
+      .then((list) => !ignore && setApplications(list))
+      .catch((err) => !ignore && setError(err.message))
+      .finally(() => !ignore && setLoading(false));
 
     return () => {
       ignore = true;
     };
-  }, [status]);
+  }, [statusFilter]);
 
   return (
     <DashboardLayout
-      title="Tutor applications"
-      subtitle="Review qualification evidence and approve or reject tutors."
+      title="Tutor verification queue"
+      subtitle="Review tutor qualifications and supporting documents before approving public listings."
     >
-      <div className="mb-6 flex gap-2">
-        {TABS.map((tab) => (
-          <button
-            key={tab.value}
-            type="button"
-            onClick={() => setStatus(tab.value)}
-            className={`rounded-full px-4 py-2 text-sm font-semibold ${
-              status === tab.value
-                ? "bg-blue-600 text-white"
-                : "border border-slate-300 text-slate-700 hover:bg-slate-50"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      {error && <p className={`${errorBox} mb-6`}>{error}</p>}
+
+      {/* Filter Tabs */}
+      <div className="mb-5 flex flex-wrap gap-2">
+        {TABS.map((tab) => {
+          const active = statusFilter === tab.value;
+          return (
+            <button
+              key={tab.value}
+              type="button"
+              onClick={() => setStatusFilter(tab.value)}
+              className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+                active
+                  ? "bg-blue-600 text-white shadow-xs"
+                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
-      {error && (
-        <p role="alert" className={`${errorBox} mb-6`}>
-          {error}
-        </p>
-      )}
+      <section className={cardClass}>
+        {loading && <ListRowSkeleton count={4} />}
 
-      {loading ? (
-        <p className="text-slate-500">Loading applications...</p>
-      ) : applications.length === 0 && !error ? (
-        <p className="rounded-xl bg-slate-50 p-6 text-center text-slate-600">
-          No {status} applications.
-        </p>
-      ) : (
-        <ul className="space-y-4">
-          {applications.map((item) => (
-            <li
-              key={item.id}
-              className={`${cardClass} flex flex-wrap items-center justify-between gap-4`}
-            >
-              <div>
-                <div className="flex items-center gap-3">
-                  <p className="font-semibold">{item.tutorName}</p>
-                  <StatusBadge status={item.status} />
-                </div>
-                <p className="text-sm text-slate-600">{item.tutorEmail}</p>
-                <p className="mt-1 text-sm text-slate-600">
-                  {item.headline || "No headline"} · {item.documentCount}{" "}
-                  document{item.documentCount === 1 ? "" : "s"}
-                </p>
-                <p className="text-xs text-slate-500">
-                  Submitted {new Date(item.submittedAt).toLocaleString()}
-                </p>
-              </div>
+        {!loading && applications.length === 0 && (
+          <p className="rounded-xl bg-slate-50 p-6 text-sm text-slate-600">
+            No tutor applications found in this category.
+          </p>
+        )}
 
-              <Link
-                to={`/admin/applications/${item.id}`}
-                className={secondaryBtn}
-              >
-                Review
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+        {!loading && applications.length > 0 && (
+          <ul className="divide-y divide-slate-200">
+            {applications.map((app) => {
+              const subjectNames =
+                app.subjects ||
+                (app.offerings || []).map((o) => o.subject);
+              return (
+                <li
+                  key={app.id}
+                  className="flex flex-wrap items-center justify-between gap-4 py-4"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <p className="font-bold text-slate-900">
+                        {app.fullName || app.user?.fullName || "Tutor"}
+                      </p>
+                      <StatusBadge status={app.status} />
+                    </div>
+                    <p className="mt-1 text-sm text-slate-600">
+                      {subjectNames.length > 0
+                        ? subjectNames.join(", ")
+                        : "No subjects"}{" "}
+                      ·{" "}
+                      {app.hourlyRate
+                        ? `${formatLKR(app.hourlyRate)}/hr`
+                        : "Rate not set"}
+                    </p>
+                    {app.submittedAt && (
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Submitted {formatDate(app.submittedAt)}
+                      </p>
+                    )}
+                  </div>
+
+                  <Link
+                    to={`/admin/applications/${app.id}`}
+                    className={primaryBtn}
+                  >
+                    Review application
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
     </DashboardLayout>
   );
 }

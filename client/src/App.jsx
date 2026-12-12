@@ -1,9 +1,11 @@
-import { Link, Route, Routes } from "react-router";
+import { Route, Routes } from "react-router";
 import Landing from "./pages/Landing";
 import LoginPage from "./pages/auth/LoginPage";
 import RegisterPage from "./pages/auth/RegisterPage";
 import GuestRoute from "./components/auth/GuestRoute";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
+import Navbar from "./components/Navbar";
+import NotFoundState from "./components/ui/NotFoundState";
 import StudentProfile from "./pages/student/StudentProfile";
 import StudentDashboard from "./pages/student/StudentDashboard";
 import FindTutors from "./pages/student/FindTutors";
@@ -14,27 +16,26 @@ import TutorAvailability from "./pages/tutor/TutorAvailability";
 import AdminApplications from "./pages/admin/AdminApplications";
 import AdminApplicationDetail from "./pages/admin/AdminApplicationDetail";
 
+/**
+ * Global fallback page rendered for any unmatched route.
+ * Uses the shared interactive NotFoundState component inside the standard page chrome.
+ */
 function NotFoundPage() {
   return (
-    <main className="grid min-h-screen place-items-center bg-slate-50 px-6 font-sans">
-      <div className="text-center">
-        <h1 className="text-3xl font-bold text-slate-900">Page not found</h1>
-
-        <p className="mt-3 text-slate-600">
-          This page does not exist or has not been implemented yet.
-        </p>
-
-        <Link
-          to="/login"
-          className="mt-6 inline-block rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white"
-        >
-          Go to login
-        </Link>
-      </div>
-    </main>
+    <div className="flex min-h-screen flex-col bg-slate-50 font-sans text-slate-900">
+      <Navbar />
+      <main className="grid flex-1 place-items-center px-6 py-14">
+        <NotFoundState
+          badge="Error 404 · Page Not Found"
+          title="We couldn't find that page"
+          description="The address may have been mistyped or moved. Search for a subject below or return to your workspace."
+        />
+      </main>
+    </div>
   );
 }
 
+// Role-based route guard helpers
 const student = (page) => (
   <ProtectedRoute roles={["student"]}>{page}</ProtectedRoute>
 );
@@ -48,8 +49,10 @@ const admin = (page) => (
 export default function App() {
   return (
     <Routes>
+      {/* Public landing page */}
       <Route path="/" element={<Landing />} />
 
+      {/* Guest-only authentication routes */}
       <Route
         path="/login"
         element={
@@ -67,27 +70,25 @@ export default function App() {
         }
       />
 
-      {/* Student */}
+      {/* Student routes */}
       <Route path="/student" element={student(<StudentDashboard />)} />
-      <Route
-        path="/student/profile"
-        element={student(<StudentProfile />)}
-      />
       <Route path="/student/tutors" element={student(<FindTutors />)} />
       <Route path="/student/tutors/:id" element={student(<TutorDetail />)} />
+      <Route path="/student/profile" element={student(<StudentProfile />)} />
 
-      {/* Tutor */}
+      {/* Tutor routes */}
       <Route path="/tutor" element={tutor(<TutorDashboard />)} />
       <Route path="/tutor/profile" element={tutor(<TutorProfile />)} />
       <Route path="/tutor/availability" element={tutor(<TutorAvailability />)} />
 
-      {/* Admin */}
+      {/* Admin routes */}
       <Route path="/admin" element={admin(<AdminApplications />)} />
       <Route
         path="/admin/applications/:id"
         element={admin(<AdminApplicationDetail />)}
       />
 
+      {/* Catch-all 404 route */}
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
