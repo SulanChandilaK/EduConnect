@@ -7,9 +7,10 @@ import { cardClass, errorBox, primaryBtn } from "../../components/ui/styles";
 import { getApplications } from "../../services/adminService";
 import { formatDate, formatLKR } from "../../utils/format";
 
+// The server accepts pending | approved | rejected
 const TABS = [
   { value: "pending", label: "Pending review" },
-  { value: "verified", label: "Verified" },
+  { value: "approved", label: "Approved" },
   { value: "rejected", label: "Rejected" },
 ];
 
@@ -73,47 +74,41 @@ export default function AdminApplications() {
 
         {!loading && applications.length > 0 && (
           <ul className="divide-y divide-slate-200">
-            {applications.map((app) => {
-              const subjectNames =
-                app.subjects ||
-                (app.offerings || []).map((o) => o.subject);
-              return (
-                <li
-                  key={app.id}
-                  className="flex flex-wrap items-center justify-between gap-4 py-4"
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <p className="font-bold text-slate-900">
-                        {app.fullName || app.user?.fullName || "Tutor"}
-                      </p>
-                      <StatusBadge status={app.status} />
-                    </div>
-                    <p className="mt-1 text-sm text-slate-600">
-                      {subjectNames.length > 0
-                        ? subjectNames.join(", ")
-                        : "No subjects"}{" "}
-                      ·{" "}
-                      {app.hourlyRate
-                        ? `${formatLKR(app.hourlyRate)}/hr`
-                        : "Rate not set"}
+            {applications.map((app) => (
+              <li
+                key={app.id}
+                className="flex flex-wrap items-center justify-between gap-4 py-4"
+              >
+                <div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <p className="font-bold text-slate-900">
+                      {app.tutorName || "Tutor"}
                     </p>
-                    {app.submittedAt && (
-                      <p className="mt-0.5 text-xs text-slate-500">
-                        Submitted {formatDate(app.submittedAt)}
-                      </p>
-                    )}
+                    <StatusBadge status={app.status} />
                   </div>
+                  <p className="mt-1 text-sm text-slate-600">
+                    {app.headline || "No headline"} ·{" "}
+                    {app.hourlyRate
+                      ? `${formatLKR(app.hourlyRate)}/hr`
+                      : "Rate not set"}{" "}
+                    · {app.documentCount ?? 0}{" "}
+                    {app.documentCount === 1 ? "document" : "documents"}
+                  </p>
+                  {app.submittedAt && (
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Submitted {formatDate(app.submittedAt)}
+                    </p>
+                  )}
+                </div>
 
-                  <Link
-                    to={`/admin/applications/${app.id}`}
-                    className={primaryBtn}
-                  >
-                    Review application
-                  </Link>
-                </li>
-              );
-            })}
+                <Link
+                  to={`/admin/applications/${app.id}`}
+                  className={primaryBtn}
+                >
+                  Review application
+                </Link>
+              </li>
+            ))}
           </ul>
         )}
       </section>
