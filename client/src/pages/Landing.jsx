@@ -84,7 +84,7 @@ const TOP_TUTORS = [
     rating: "4.95",
     reviews: 128,
     price: "LKR 2,800 / hr",
-    photo: "/images/tutors/tutor-1.png",
+    photo: "/images/tutors/tutor-1.jpeg",
     university: "B.Sc. Eng (Hons), Univ. of Moratuwa",
   },
   {
@@ -96,7 +96,7 @@ const TOP_TUTORS = [
     rating: "4.92",
     reviews: 94,
     price: "LKR 3,000 / hr",
-    photo: "/images/tutors/tutor-2.png",
+    photo: "/images/tutors/tutor-2.jpeg",
     university: "MBBS, University of Colombo",
   },
   {
@@ -108,8 +108,20 @@ const TOP_TUTORS = [
     rating: "4.88",
     reviews: 76,
     price: "LKR 2,200 / hr",
-    photo: "/images/tutors/tutor-3.png",
+    photo: "/images/tutors/tutor-3.jpeg",
     university: "B.Sc. Computer Science, UCSC",
+  },
+  {
+    name: "Ms. Sanduni Rathnayake",
+    subject: "Chemistry & Science",
+    level: "GCE O/L & A/L",
+    medium: "English & Sinhala",
+    mediumTag: "english",
+    rating: "4.90",
+    reviews: 83,
+    price: "LKR 2,500 / hr",
+    photo: "/images/tutors/tutor-4.jpeg",
+    university: "B.Sc. (Hons) Chemistry, Univ. of Peradeniya",
   },
 ];
 
@@ -221,8 +233,14 @@ function Icon({ name, className = "h-4 w-4", filled = false }) {
   );
 }
 
-function BrandPortraitFrame({ name, photo, heightClass = "h-48" }) {
-  const [imgError, setImgError] = useState(false);
+function BrandPortraitFrame({ name, photo, heightClass = "h-36" }) {
+  const basePath = photo ? photo.replace(/\.(jpeg|jpg|png|webp)$/i, "") : "";
+  const candidates = basePath
+    ? [photo, `${basePath}.jpg`, `${basePath}.png`, `${basePath}.webp`]
+    : [];
+  const [srcIdx, setSrcIdx] = useState(0);
+
+  const activeSrc = candidates[srcIdx];
 
   return (
     <div
@@ -238,15 +256,15 @@ function BrandPortraitFrame({ name, photo, heightClass = "h-48" }) {
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-10 left-1/2 h-40 w-40 -translate-x-1/2 rounded-full bg-blue-400/30 blur-xl"
+        className="pointer-events-none absolute -bottom-10 left-1/2 h-36 w-36 -translate-x-1/2 rounded-full bg-blue-400/30 blur-xl"
       />
 
-      {photo && !imgError ? (
+      {activeSrc ? (
         <img
-          src={photo}
+          src={activeSrc}
           alt={name}
-          onError={() => setImgError(true)}
-          className="relative z-10 mx-auto h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+          onError={() => setSrcIdx((i) => i + 1)}
+          className="relative z-10 mx-auto h-full w-full object-cover object-[center_18%] transition-transform duration-300 group-hover:scale-105"
         />
       ) : (
         <svg
@@ -263,38 +281,50 @@ function BrandPortraitFrame({ name, photo, heightClass = "h-48" }) {
 }
 
 function HeroVisual({ verifiedCount }) {
-  const [heroImgError, setHeroImgError] = useState(false);
+  const heroSources = [
+    "/images/hero-student.png",
+    "/images/hero-student.webp",
+    "/images/hero-student.jpg",
+    "/images/hero-student.jpeg",
+  ];
+  const [heroSrcIndex, setHeroSrcIndex] = useState(0);
   const [mentorImgError, setMentorImgError] = useState(false);
 
+  const heroImgFailed = heroSrcIndex >= heroSources.length;
+
   return (
-    <div className="relative mx-auto w-full max-w-md lg:max-w-none">
-      <div className="relative mx-auto aspect-4/4.3 max-w-md overflow-hidden rounded-t-full rounded-b-3xl bg-linear-to-b from-blue-600 via-blue-700 to-blue-950 shadow-2xl shadow-blue-950/20">
+    <div className="group/hero relative mx-auto w-full max-w-[23rem] sm:max-w-[25rem]">
+      {/* Decorative soft outer halo */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-3 rounded-t-full rounded-b-[2.25rem] bg-blue-600/10 blur-2xl transition-opacity duration-500 group-hover/hero:opacity-90"
+      />
+
+      {/* Compact, proportionate blue backdrop arch */}
+      <div className="relative mx-auto flex aspect-4/4.3 w-full items-end justify-center overflow-hidden rounded-t-full rounded-b-3xl bg-linear-to-b from-blue-600 via-blue-700 to-blue-950 shadow-2xl shadow-blue-950/20 ring-1 ring-white/20">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 text-white opacity-12"
+          className="pointer-events-none absolute inset-0 text-white opacity-14"
           style={{
             backgroundImage: "radial-gradient(currentColor 1.25px, transparent 1.25px)",
-            backgroundSize: "18px 18px",
+            backgroundSize: "16px 16px",
           }}
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute right-6 top-12 h-48 w-48 rounded-full bg-amber-400/25 blur-2xl"
+          className="pointer-events-none absolute right-6 top-8 h-40 w-40 rounded-full bg-amber-400/25 blur-2xl"
         />
 
-        {!heroImgError ? (
+        {!heroImgFailed ? (
           <img
-            src="/images/hero-student.png"
-            alt="Sri Lankan A/L student smiling with textbooks"
-            onError={() => setHeroImgError(true)}
-            className="relative z-10 h-full w-full object-cover object-top"
+            src={heroSources[heroSrcIndex]}
+            alt="Students smiling with textbooks"
+            onError={() => setHeroSrcIndex((i) => i + 1)}
+            className="relative z-10 block h-[91%] w-full origin-bottom object-contain object-bottom transition-transform duration-500 ease-out group-hover/hero:scale-[1.03]"
           />
         ) : (
-          <div className="relative z-10 flex h-full flex-col items-center justify-end px-6 pt-12 text-center text-white">
-            <div className="mb-4 rounded-full bg-white/15 px-3.5 py-1 text-xs font-semibold tracking-wide text-blue-100 ring-1 ring-white/25">
-              Ready for /images/hero-student.png
-            </div>
-            <svg viewBox="0 0 200 200" className="h-64 w-64 text-white/90" aria-hidden="true">
+          <div className="relative z-10 flex h-full flex-col items-center justify-end px-6 pt-10 text-center text-white">
+            <svg viewBox="0 0 200 200" className="h-56 w-56 text-white/90" aria-hidden="true">
               <circle cx="100" cy="72" r="32" fill="currentColor" />
               <path d="M32 200c0-40 30-66 68-66s68 26 68 66z" fill="currentColor" />
             </svg>
@@ -303,25 +333,28 @@ function HeroVisual({ verifiedCount }) {
       </div>
 
       {/* Floating Glass/White Stat Card - Top Right */}
-      <div className="animate-float absolute -right-2 top-8 z-20 flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white/95 px-4 py-3 shadow-xl shadow-slate-900/10 backdrop-blur-xs sm:-right-5">
-        <div className="grid h-10 w-10 place-items-center rounded-xl bg-amber-100 text-amber-600">
-          <Icon name="star" filled className="h-5 w-5" />
+      <div className="animate-float absolute -right-2 top-3 z-20 flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white/95 px-3.5 py-2.5 shadow-xl shadow-slate-900/10 backdrop-blur-md transition-transform duration-300 hover:-translate-y-1 hover:shadow-2xl sm:-right-6">
+        <div className="grid h-9 w-9 place-items-center rounded-xl bg-amber-100 text-amber-600">
+          <Icon name="star" filled className="h-4.5 w-4.5" />
         </div>
         <div>
           <p className="text-sm font-extrabold text-slate-900">4.9 / 5.0</p>
-          <p className="text-xs text-slate-500">Student rating</p>
+          <p className="text-[11px] font-medium text-slate-500">Student rating</p>
         </div>
       </div>
 
       {/* Floating Verified Tutor Pill - Bottom Left */}
-      <div className="absolute -bottom-5 -left-2 z-20 flex items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-white/95 p-3.5 shadow-xl shadow-slate-900/10 backdrop-blur-xs sm:-left-6">
-        <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-blue-600">
+      <a
+        href="#find-tutors"
+        className="absolute -bottom-4 -left-2 z-20 flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white/95 p-3 shadow-xl shadow-slate-900/10 backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-blue-300 hover:shadow-2xl sm:-left-6"
+      >
+        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-blue-600">
           {!mentorImgError ? (
             <img
-              src="/images/tutors/tutor-1.png"
+              src="/images/tutors/tutor-1.jpeg"
               alt="Verified mentor"
               onError={() => setMentorImgError(true)}
-              className="h-full w-full object-cover"
+              className="h-full w-full object-cover object-top"
             />
           ) : (
             <div className="grid h-full w-full place-items-center text-white">
@@ -331,14 +364,17 @@ function HeroVisual({ verifiedCount }) {
         </div>
         <div>
           <div className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            <p className="text-xs font-bold text-emerald-700">100% Vetted</p>
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+            </span>
+            <p className="text-[11px] font-bold text-emerald-700">100% Vetted</p>
           </div>
-          <p className="text-sm font-bold text-slate-900">
+          <p className="text-sm font-extrabold text-slate-900">
             {verifiedCount} Verified {verifiedCount === 1 ? "Tutor" : "Tutors"}
           </p>
         </div>
-      </div>
+      </a>
     </div>
   );
 }
@@ -422,8 +458,8 @@ export default function Landing() {
       <main className="flex-1">
         {/* 1. HERO SECTION */}
         <section className="relative overflow-hidden bg-linear-to-b from-slate-50 via-blue-50/40 to-white">
-          <div className="mx-auto grid max-w-7xl items-center gap-12 px-6 py-14 sm:px-10 lg:grid-cols-12 lg:py-20">
-            <div className="space-y-6 lg:col-span-7">
+          <div className="mx-auto grid max-w-7xl items-center gap-10 px-6 pt-8 pb-12 sm:px-10 lg:grid-cols-12 lg:pt-10 lg:pb-14">
+            <div className="space-y-5 lg:col-span-7">
               <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/80 bg-blue-50 px-3.5 py-1.5 text-xs font-semibold text-blue-700">
                 <span aria-hidden="true" className="h-2 w-2 rounded-full bg-blue-600" />
                 Aligned with the Sri Lankan GCE O/L &amp; A/L syllabus
@@ -769,53 +805,89 @@ export default function Landing() {
             </div>
 
             <div className="lg:col-span-5">
-              <div className="relative mx-auto max-w-sm overflow-hidden rounded-3xl bg-linear-to-br from-blue-600 via-blue-800 to-blue-950 p-6 text-white shadow-2xl shadow-blue-950/15">
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-white/10"
-                />
-                <div className="relative z-10 overflow-hidden rounded-2xl bg-blue-800/60">
-                  {!whyImgError ? (
-                    <img
-                      src="/images/mentor-session.png"
-                      alt="Verified EduConnect tutor"
-                      onError={() => setWhyImgError(true)}
-                      className="h-72 w-full object-cover object-top"
+              {/* 3D Pop-Out Mentor Verification Card (supports transparent PNG cutout) */}
+              <div className="group/mentor relative mx-auto max-w-[22.5rem] pt-10">
+                {/* Main Blue Card */}
+                <div className="relative rounded-3xl bg-linear-to-br from-blue-600 via-blue-800 to-blue-950 px-5 pb-5 pt-0 text-white shadow-2xl shadow-blue-950/20 ring-1 ring-white/15">
+                  {/* Subtle decorative glow & dots */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl"
+                  >
+                    <div
+                      className="absolute inset-0 text-white opacity-12"
+                      style={{
+                        backgroundImage:
+                          "radial-gradient(currentColor 1px, transparent 1px)",
+                        backgroundSize: "16px 16px",
+                      }}
                     />
-                  ) : (
-                    <div className="flex h-64 flex-col items-center justify-end pt-6 text-center">
-                      <span className="mb-2 rounded-full bg-white/15 px-3 py-1 text-xs text-blue-100">
-                        Ready for /images/mentor-session.png
-                      </span>
-                      <svg viewBox="0 0 120 120" className="h-44 w-44 text-white/90" aria-hidden="true">
-                        <circle cx="60" cy="44" r="19" fill="currentColor" />
-                        <path d="M18 120c0-24 19-40 42-40s42 16 42 40z" fill="currentColor" />
-                      </svg>
-                    </div>
-                  )}
-                </div>
-
-                <div className="relative z-10 mt-5 space-y-2.5 rounded-2xl bg-white/10 p-4 backdrop-blur-xs">
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm font-extrabold">Strict 3-Step Vetting</p>
-                    <span className="rounded-lg bg-amber-400 px-2.5 py-0.5 text-xs font-extrabold text-slate-950">
-                      Verified Only
-                    </span>
+                    <div className="absolute left-1/2 top-4 h-44 w-44 -translate-x-1/2 rounded-full bg-amber-300/25 blur-2xl" />
                   </div>
-                  <ul className="space-y-1.5 text-xs text-blue-100">
-                    <li className="flex items-center gap-2">
-                      <Icon name="check" className="h-3.5 w-3.5 text-amber-300" />
-                      National Identity Card (NIC) inspected
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <Icon name="check" className="h-3.5 w-3.5 text-amber-300" />
-                      University degree / teaching certificate verified
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <Icon name="check" className="h-3.5 w-3.5 text-amber-300" />
-                      Approved manually by EduConnect admin
-                    </li>
-                  </ul>
+
+                  {/* Pop-out Portrait Container (extends -mt-10 above card top edge) */}
+                  <div className="relative z-20 -mt-10 flex h-64 items-end justify-center overflow-visible">
+                    {!whyImgError ? (
+                      <img
+                        src="/images/mentor-session.png"
+                        alt="Verified EduConnect mentors"
+                        onError={() => setWhyImgError(true)}
+                        className="h-[112%] w-auto max-w-none origin-bottom object-contain object-bottom drop-shadow-[0_14px_20px_rgba(15,23,42,0.35)] transition-transform duration-300 ease-out group-hover/mentor:scale-[1.04]"
+                      />
+                    ) : (
+                      <div className="flex h-56 flex-col items-center justify-end text-center">
+                        <svg
+                          viewBox="0 0 120 120"
+                          className="h-44 w-44 text-white/90"
+                          aria-hidden="true"
+                        >
+                          <circle cx="60" cy="44" r="19" fill="currentColor" />
+                          <path
+                            d="M18 120c0-24 19-40 42-40s42 16 42 40z"
+                            fill="currentColor"
+                          />
+                        </svg>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Vetting Checklist Panel + Top-Left Floating Pill */}
+                  <div className="relative z-20 space-y-2.5 rounded-2xl border border-white/15 bg-blue-950/55 p-4 pt-6 backdrop-blur-md">
+                    <div className="animate-float absolute -top-5 -left-4 z-30 flex items-center gap-2 rounded-2xl border border-slate-200/90 bg-white/95 px-3 py-2 shadow-xl shadow-slate-900/15 backdrop-blur-md sm:-left-6">
+                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-emerald-100 text-emerald-700">
+                        <Icon name="shield" className="h-4 w-4" />
+                      </span>
+                      <div>
+                        <p className="text-[11px] font-extrabold text-slate-900">
+                          NIC &amp; Degree
+                        </p>
+                        <p className="text-[10px] font-medium text-emerald-700">
+                          Manually Checked
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-2">
+                      <p className="text-sm font-extrabold">Strict 3-Step Vetting</p>
+                      <span className="rounded-lg bg-amber-400 px-2.5 py-0.5 text-[11px] font-extrabold text-slate-950">
+                        Verified Only
+                      </span>
+                    </div>
+                    <ul className="space-y-1.5 text-xs text-blue-100">
+                      <li className="flex items-center gap-2">
+                        <Icon name="check" className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                        National Identity Card (NIC) inspected
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <Icon name="check" className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                        University degree / teaching certificate verified
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <Icon name="check" className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                        Approved manually by EduConnect admin
+                      </li>
+                    </ul>
+                  </div>
                 </div>
               </div>
             </div>
@@ -863,21 +935,21 @@ export default function Landing() {
               </div>
             </div>
 
-            <div className="grid gap-6 md:grid-cols-3">
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {visibleTutors.map((tutor) => (
                 <article
                   key={tutor.name}
                   className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs transition-all duration-200 hover:-translate-y-1 hover:border-blue-200 hover:shadow-xl hover:shadow-blue-950/8"
                 >
-                  <div className="p-3 pb-0">
+                  <div className="p-2.5 pb-0">
                     <BrandPortraitFrame
                       name={tutor.name}
                       photo={tutor.photo}
-                      heightClass="h-48"
+                      heightClass="h-36"
                     />
                   </div>
 
-                  <div className="flex flex-1 flex-col p-5">
+                  <div className="flex flex-1 flex-col p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <h3 className="text-base font-bold text-slate-900 group-hover:text-blue-700">
