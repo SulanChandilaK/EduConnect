@@ -1,6 +1,7 @@
 const express = require('express');
 const pool = require('../config/db');
 const { authenticate } = require('../middlewares/auth');
+const { authorize } = require('../middlewares/authorize');
 
 const router = express.Router();
 
@@ -26,16 +27,7 @@ function parseQualifications(value) {
 
 router.use(authenticate);
 
-router.use((req, res, next) => {
-    if (req.user.role !== 'tutor') {
-        return res.status(403).json({
-            status: 'error',
-            message: 'This operation is available to tutor accounts only.',
-        });
-    }
-
-    next();
-});
+router.use(authorize('tutor'));
 
 // GET /api/tutors/me
 router.get('/me', async (req, res, next) => {
