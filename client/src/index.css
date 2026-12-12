@@ -1,24 +1,200 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..800&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap");
 @import "tailwindcss";
 
 @theme {
-  --font-sans: Arial, Helvetica, sans-serif;
+--font-sans: "DM Sans", "Inter", Arial, sans-serif;
+--font-display: "Plus Jakarta Sans", "DM Sans", sans-serif;
+--animate-float: float 6s ease-in-out infinite;
+
+@keyframes float {
+0%, 100% { transform: translateY(0); }
+50% { transform: translateY(-10px); }
+}
+}
+
+html {
+scroll-behavior: smooth;
 }
 
 body {
-  margin: 0;
-  min-width: 320px;
+margin: 0;
+min-width: 320px;
+}
+
+h1, h2, h3, h4 {
+font-family: var(--font-display);
 }
 
 button:not(:disabled),
 a {
-  -webkit-tap-highlight-color: transparent;
+cursor: pointer;
+-webkit-tap-highlight-color: transparent;
 }
 
 button:disabled {
-  cursor: not-allowed;
+cursor: not-allowed;
 }
 
 :focus-visible {
-  outline: 3px solid #93c5fd;
-  outline-offset: 3px;
+outline: 3px solid #93c5fd;
+outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+html { scroll-behavior: auto; }
+}
+
+/*
+
+From Uiverse.io by mobinkakei - https://uiverse.io/mobinkakei/pink-deer-76
+
+MIT License, Copyright (c) mobinkakei (Mobeen)
+*/
+.ec-wifi-loader {
+--background: #62abff;
+--front-color: #2563eb;
+--back-color: #cbd5e1;
+--text-color: #475569;
+width: 64px;
+height: 64px;
+border-radius: 50px;
+position: relative;
+display: flex;
+justify-content: center;
+align-items: center;
+}
+
+.ec-wifi-loader svg {
+position: absolute;
+display: flex;
+justify-content: center;
+align-items: center;
+}
+
+.ec-wifi-loader svg circle {
+position: absolute;
+fill: none;
+stroke-width: 6px;
+stroke-linecap: round;
+stroke-linejoin: round;
+transform: rotate(-100deg);
+transform-origin: center;
+}
+
+.ec-wifi-loader svg circle.ec-wifi-back {
+stroke: var(--back-color);
+}
+
+.ec-wifi-loader svg circle.ec-wifi-front {
+stroke: var(--front-color);
+}
+
+.ec-wifi-loader svg.ec-wifi-outer {
+height: 86px;
+width: 86px;
+}
+
+.ec-wifi-loader svg.ec-wifi-outer circle {
+stroke-dasharray: 62.75 188.25;
+}
+
+.ec-wifi-loader svg.ec-wifi-outer circle.ec-wifi-back {
+animation: ec-wifi-circle-outer 1.8s ease infinite 0.3s;
+}
+
+.ec-wifi-loader svg.ec-wifi-outer circle.ec-wifi-front {
+animation: ec-wifi-circle-outer 1.8s ease infinite 0.15s;
+}
+
+.ec-wifi-loader svg.ec-wifi-middle {
+height: 60px;
+width: 60px;
+}
+
+.ec-wifi-loader svg.ec-wifi-middle circle {
+stroke-dasharray: 42.5 127.5;
+}
+
+.ec-wifi-loader svg.ec-wifi-middle circle.ec-wifi-back {
+animation: ec-wifi-circle-middle 1.8s ease infinite 0.25s;
+}
+
+.ec-wifi-loader svg.ec-wifi-middle circle.ec-wifi-front {
+animation: ec-wifi-circle-middle 1.8s ease infinite 0.1s;
+}
+
+.ec-wifi-loader svg.ec-wifi-inner {
+height: 34px;
+width: 34px;
+}
+
+.ec-wifi-loader svg.ec-wifi-inner circle {
+stroke-dasharray: 22 66;
+}
+
+.ec-wifi-loader svg.ec-wifi-inner circle.ec-wifi-back {
+animation: ec-wifi-circle-inner 1.8s ease infinite 0.2s;
+}
+
+.ec-wifi-loader svg.ec-wifi-inner circle.ec-wifi-front {
+animation: ec-wifi-circle-inner 1.8s ease infinite 0.05s;
+}
+
+.ec-wifi-loader .ec-wifi-text {
+position: absolute;
+bottom: -40px;
+display: flex;
+justify-content: center;
+align-items: center;
+text-transform: lowercase;
+font-weight: 500;
+font-size: 14px;
+letter-spacing: 0.2px;
+white-space: nowrap;
+}
+
+.ec-wifi-loader .ec-wifi-text::before,
+.ec-wifi-loader .ec-wifi-text::after {
+content: attr(data-text);
+}
+
+.ec-wifi-loader .ec-wifi-text::before {
+color: var(--text-color);
+}
+
+.ec-wifi-loader .ec-wifi-text::after {
+color: var(--front-color);
+animation: ec-wifi-text-reveal 3.6s ease infinite;
+position: absolute;
+left: 0;
+}
+
+@keyframes ec-wifi-circle-outer {
+0% { stroke-dashoffset: 25; }
+25% { stroke-dashoffset: 0; }
+65% { stroke-dashoffset: 301; }
+80% { stroke-dashoffset: 276; }
+100% { stroke-dashoffset: 276; }
+}
+
+@keyframes ec-wifi-circle-middle {
+0% { stroke-dashoffset: 17; }
+25% { stroke-dashoffset: 0; }
+65% { stroke-dashoffset: 204; }
+80% { stroke-dashoffset: 187; }
+100% { stroke-dashoffset: 187; }
+}
+
+@keyframes ec-wifi-circle-inner {
+0% { stroke-dashoffset: 9; }
+25% { stroke-dashoffset: 0; }
+65% { stroke-dashoffset: 106; }
+80% { stroke-dashoffset: 97; }
+100% { stroke-dashoffset: 97; }
+}
+
+@keyframes ec-wifi-text-reveal {
+0% { clip-path: inset(0 100% 0 0); }
+50% { clip-path: inset(0); }
+100% { clip-path: inset(0 0 0 100%); }
 }

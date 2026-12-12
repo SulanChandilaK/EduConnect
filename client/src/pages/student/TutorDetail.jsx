@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import DashboardLayout from "../../components/dashboard/DashboardLayout";
+import NotFoundState from "../../components/ui/NotFoundState";
 import StatusBadge from "../../components/ui/StatusBadge";
+import WifiLoader from "../../components/ui/WifiLoader";
+import { Spinner } from "../../components/ui/Skeleton";
 import {
   cardClass,
   errorBox,
@@ -27,6 +30,7 @@ export default function TutorDetail() {
   const [tutor, setTutor] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [imgError, setImgError] = useState(false);
 
   const [subject, setSubject] = useState("");
   const [date, setDate] = useState("");
@@ -38,6 +42,8 @@ export default function TutorDetail() {
   const [success, setSuccess] = useState(false);
 
   useEffect(() => {
+    setLoading(true);
+    setLoadError("");
     getTutorById(id)
       .then((data) => {
         setTutor(data);
@@ -50,7 +56,9 @@ export default function TutorDetail() {
   // refresh already-booked slots whenever the date changes
   useEffect(() => {
     if (!tutor || !date) return;
-    getBookedSlots(tutor.id, date).then(setBookedSlots).catch(() => setBookedSlots([]));
+    getBookedSlots(tutor.id, date)
+      .then(setBookedSlots)
+      .catch(() => setBookedSlots([]));
   }, [tutor, date, success]);
 
   const freeSlots = useMemo(() => {
@@ -64,7 +72,7 @@ export default function TutorDetail() {
     setFormError("");
 
     if (!date || !time) {
-      setFormError("Please choose a date and an available time slot.");
+      setFormError("Please choose a date and select an available time slot.");
       return;
     }
 
@@ -84,23 +92,40 @@ export default function TutorDetail() {
   if (loading) {
     return (
       <DashboardLayout title="Tutor profile">
-        <p className="text-slate-500">Loading...</p>
+        <div className="py-12">
+          <WifiLoader text="Loading profile" />
+        </div>
       </DashboardLayout>
     );
   }
 
   if (loadError || !tutor) {
     return (
-      <DashboardLayout title="Tutor profile">
-        <p className={errorBox}>{loadError || "Tutor not found."}</p>
-        <Link to="/student/tutors" className="mt-4 inline-block font-semibold text-blue-700 hover:underline">
-          Back to search
-        </Link>
+      <DashboardLayout
+        title="Tutor profile"
+        subtitle="We couldn't find that educator's listing."
+      >
+        <NotFoundState
+          badge="Tutor Unavailable"
+          title={loadError || "This tutor profile isn't available"}
+          description="The link may be outdated, or the tutor may have temporarily paused their public profile. Explore other verified Sri Lankan tutors below."
+          primaryAction={{
+            to: "/student/tutors",
+            label: "Browse all verified tutors",
+          }}
+          secondaryAction={{
+            to: "/student",
+            label: "Back to dashboard",
+          }}
+        />
       </DashboardLayout>
     );
   }
 
   const availableDays = DAYS.filter((d) => (tutor.availability[d] ?? []).length > 0);
+  const initial = tutor.fullName
+    .replace(/^(Eng\.|Dr\.|Mr\.|Ms\.)\s*/, "")
+    .charAt(0);
 
   return (
     <DashboardLayout
@@ -108,40 +133,89 @@ export default function TutorDetail() {
       subtitle={tutor.headline}
       actions={<StatusBadge status={tutor.status} />}
     >
-      <Link to="/student/tutors" className="mb-4 inline-block text-sm font-semibold text-blue-700 hover:underline">
-        ← Back to search
+      <Link to="/student/tutors" className="mb-5 inline-block text-sm font-semibold text-blue-700 hover:underline">
+        ← Back to tutor search
       </Link>
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Profile details */}
         <div className="space-y-6 lg:col-span-2">
-          <section className={cardClass}>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-              <p className="font-semibold">
-                {tutor.reviewCount > 0
-                  ? `★ ${tutor.rating.toFixed(1)} (${tutor.reviewCount} reviews)`
-                  : "New tutor, no reviews yet"}
-              </p>
-              <p className="font-bold">{formatLKR(tutor.hourlyRate)} / hour</p>
+          {/* Brand Blue Studio Profile Header Card */}
+          <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
+            <div className="relative bg-linear-to-r from-blue-600 via-blue-700 to-blue-950 px-6 py-7 text-white">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 text-white opacity-12"
+                style={{
+                  backgroundImage: "radial-gradient(currentColor 1px, transparent 1px)",
+                  backgroundSize: "16px 16px",
+                }}
+              />
+              <div className="relative z-10 flex flex-wrap items-center gap-5">
+                <div className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-white/15 ring-2 ring-white/30">
+                  {tutor.photo && !imgError ? (
+                    <img
+                      src={tutor.photo}
+                      alt={tutor.fullName}
+                      onError={() => setImgError(true)}
+                      className="h-full w-full object-cover object-top"
+                    />
+                  ) : (
+                    <div className="grid h-full w-full place-items-center text-3xl font-extrabold text-white">
+                      {initial}
+                    </div>
+                  )}
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">
+                      {tutor.fullName}
+                    </h2>
+                    <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold text-blue-100">
+                      Verified Educator
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-blue-100">{tutor.headline}</p>
+                  <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+                    <span className="font-semibold text-amber-300">
+                      {tutor.reviewCount > 0
+                        ? `★ ${tutor.rating.toFixed(1)} (${tutor.reviewCount} reviews)`
+                        : "New tutor"}
+                    </span>
+                    <span className="font-bold text-white">
+                      {formatLKR(tutor.hourlyRate)} / hour
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <h2 className="mt-6 text-lg font-bold">About</h2>
-            <p className="mt-2 leading-7 text-slate-700">{tutor.bio || "No description added yet."}</p>
+            <div className="p-6">
+              <h3 className="text-lg font-bold text-slate-900">About the tutor</h3>
+              <p className="mt-2.5 leading-7 text-slate-700">
+                {tutor.bio || "No description added yet."}
+              </p>
+            </div>
           </section>
 
           <section className={cardClass}>
             <h2 className="text-lg font-bold">Subjects and levels</h2>
             <div className="mt-3 flex flex-wrap gap-2">
               {tutor.subjects.map((s) => (
-                <span key={s} className="rounded-full bg-blue-50 px-3 py-1 text-sm font-medium text-blue-700">{s}</span>
+                <span key={s} className="rounded-full bg-blue-50 px-3.5 py-1 text-sm font-semibold text-blue-700 ring-1 ring-blue-200/70">
+                  {s}
+                </span>
               ))}
               {tutor.levels.map((l) => (
-                <span key={l} className="rounded-full bg-slate-100 px-3 py-1 text-sm font-medium text-slate-700">{l}</span>
+                <span key={l} className="rounded-full bg-slate-100 px-3.5 py-1 text-sm font-medium text-slate-700">
+                  {l}
+                </span>
               ))}
             </div>
 
             <h2 className="mt-6 text-lg font-bold">Qualifications</h2>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-700">
+            <ul className="mt-2.5 list-disc space-y-1.5 pl-5 text-slate-700">
               {tutor.qualifications.map((q) => (
                 <li key={q}>{q}</li>
               ))}
@@ -153,12 +227,19 @@ export default function TutorDetail() {
             {availableDays.length === 0 ? (
               <p className="mt-2 text-slate-600">No availability published yet.</p>
             ) : (
-              <dl className="mt-3 space-y-2 text-sm">
+              <dl className="mt-3 divide-y divide-slate-100 text-sm">
                 {availableDays.map((day) => (
-                  <div key={day} className="flex gap-4">
-                    <dt className="w-24 shrink-0 font-semibold">{day}</dt>
-                    <dd className="text-slate-600">
-                      {tutor.availability[day].map(formatTime).join(", ")}
+                  <div key={day} className="flex flex-wrap items-center gap-3 py-2.5">
+                    <dt className="w-28 shrink-0 font-semibold text-slate-900">{day}</dt>
+                    <dd className="flex flex-wrap gap-1.5">
+                      {tutor.availability[day].map((slot) => (
+                        <span
+                          key={slot}
+                          className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"
+                        >
+                          {formatTime(slot)}
+                        </span>
+                      ))}
                     </dd>
                   </div>
                 ))}
@@ -167,14 +248,24 @@ export default function TutorDetail() {
           </section>
         </div>
 
-        {/* Booking request */}
-        <aside className="lg:sticky lg:top-36 lg:self-start">
+        {/* Booking request sidebar */}
+        <aside className="lg:sticky lg:top-28 lg:self-start">
           <form onSubmit={handleSubmit} className={`${cardClass} space-y-4`}>
-            <h2 className="text-lg font-bold">Request a session</h2>
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h2 className="text-lg font-bold">Request a session</h2>
+              <span className="text-sm font-extrabold text-blue-700">
+                {formatLKR(tutor.hourlyRate)}/hr
+              </span>
+            </div>
 
             <div>
               <label htmlFor="bookSubject" className={labelClass}>Subject</label>
-              <select id="bookSubject" value={subject} onChange={(e) => setSubject(e.target.value)} className={inputClass}>
+              <select
+                id="bookSubject"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                className={inputClass}
+              >
                 {tutor.subjects.map((s) => (
                   <option key={s} value={s}>{s}</option>
                 ))}
@@ -198,29 +289,38 @@ export default function TutorDetail() {
             </div>
 
             <div>
-              <label htmlFor="bookTime" className={labelClass}>Time slot</label>
-              <select
-                id="bookTime"
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-                disabled={!date || freeSlots.length === 0}
-                className={inputClass}
-              >
-                <option value="">
-                  {!date
-                    ? "Choose a date first"
-                    : freeSlots.length === 0
-                      ? "No free slots on this day"
-                      : "Select a time"}
-                </option>
-                {freeSlots.map((slot) => (
-                  <option key={slot} value={slot}>{formatTime(slot)}</option>
-                ))}
-              </select>
-              {date && freeSlots.length === 0 && (
-                <p className="mt-2 text-xs text-slate-500">
-                  This tutor teaches on: {availableDays.join(", ") || "no days yet"}.
+              <span className={labelClass}>Available time slots</span>
+              {!date ? (
+                <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3.5 py-3 text-xs text-slate-500">
+                  Choose a date above to see open time slots.
                 </p>
+              ) : freeSlots.length === 0 ? (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900">
+                  No free slots on {weekdayOf(date)}. This tutor teaches on:{" "}
+                  <strong>{availableDays.join(", ") || "no days yet"}</strong>.
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Time slots">
+                  {freeSlots.map((slot) => {
+                    const selected = time === slot;
+                    return (
+                      <button
+                        key={slot}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => setTime(slot)}
+                        className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                          selected
+                            ? "border-blue-600 bg-blue-600 text-white shadow-xs"
+                            : "border-slate-300 bg-white text-slate-700 hover:border-blue-400 hover:bg-blue-50/50"
+                        }`}
+                      >
+                        {formatTime(slot)}
+                      </button>
+                    );
+                  })}
+                </div>
               )}
             </div>
 
@@ -231,7 +331,7 @@ export default function TutorDetail() {
                 rows={3}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Topics you want to cover"
+                placeholder="Topics or past papers you want to cover"
                 className={textareaClass}
               />
             </div>
@@ -240,13 +340,14 @@ export default function TutorDetail() {
 
             {success && (
               <p role="status" className={successBox}>
-                Request sent. The tutor will accept or decline it.{" "}
+                Request sent! The tutor will accept or decline it.{" "}
                 <Link to="/student" className="font-semibold underline">View my bookings</Link>
               </p>
             )}
 
             <button type="submit" disabled={submitting} className={`${primaryBtn} w-full`}>
-              {submitting ? "Sending..." : "Send booking request"}
+              {submitting && <Spinner />}
+              {submitting ? "Sending request..." : "Send booking request"}
             </button>
           </form>
         </aside>

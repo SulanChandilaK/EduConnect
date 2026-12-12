@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import AuthLayout from "../../components/auth/AuthLayout";
+import { Spinner } from "../../components/ui/Skeleton";
 import { API_BASE_URL } from "../../config/api";
 import { todayISO } from "../../utils/format";
 
@@ -207,6 +208,8 @@ export default function RegisterPage() {
         "Tutor profiles are reviewed before publication",
         "Guardian consent supported where required",
       ]}
+      imageSrc="/images/auth-register.jpg"
+      imageAlt="Sri Lankan GCE Advanced Level students studying together in a bright library"
     >
       <h2 className="text-3xl font-bold tracking-tight">
         Create your account
@@ -241,7 +244,7 @@ export default function RegisterPage() {
                   className="peer sr-only"
                 />
 
-                <span className="block rounded-lg px-3 py-2.5 text-center text-sm font-semibold text-slate-600 transition-colors hover:text-slate-900 peer-checked:bg-white peer-checked:text-slate-900 peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-600">
+                <span className="block rounded-lg px-3 py-2.5 text-center text-sm font-semibold text-slate-600 transition-colors hover:text-slate-900 peer-checked:bg-blue-600 peer-checked:text-white peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-600">
                   {item.label}
                 </span>
               </label>
@@ -347,7 +350,7 @@ export default function RegisterPage() {
               type="button"
               aria-pressed={showPasswords}
               onClick={() => setShowPasswords(!showPasswords)}
-              className={`rounded px-1 py-1 text-xs font-semibold text-blue-700 transition-colors hover:text-blue-900 ${focusRing}`}
+              className={`rounded px-1 py-1 text-xs font-semibold text-blue-600 transition-colors hover:text-blue-700 ${focusRing}`}
             >
               {showPasswords ? "Hide passwords" : "Show passwords"}
             </button>
@@ -544,8 +547,9 @@ export default function RegisterPage() {
         <button
           type="submit"
           disabled={isSubmitting}
-          className={`h-12 w-full rounded-xl bg-blue-600 px-4 font-semibold text-white shadow-sm shadow-blue-600/25 transition hover:bg-blue-700 hover:shadow-md active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transform-none ${focusRing}`}
+          className={`flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 font-semibold text-white shadow-sm shadow-blue-600/25 transition hover:bg-blue-700 hover:shadow-md active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transform-none ${focusRing}`}
         >
+          {isSubmitting && <Spinner />}
           {isSubmitting ? "Creating account..." : "Create account"}
         </button>
 
@@ -553,7 +557,7 @@ export default function RegisterPage() {
           Already have an account?{" "}
           <Link
             to="/login"
-            className={`rounded font-semibold text-blue-700 hover:underline ${focusRing}`}
+            className={`rounded font-semibold text-blue-600 hover:text-blue-700 hover:underline ${focusRing}`}
           >
             Log in
           </Link>
