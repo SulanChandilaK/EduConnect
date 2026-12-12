@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import DashboardLayout from "../../components/dashboard/DashboardLayout";
+import ConfirmModal from "../../components/ui/ConfirmModal";
 import StatusBadge from "../../components/ui/StatusBadge";
 import { ListRowSkeleton, Spinner, StatCardSkeleton } from "../../components/ui/Skeleton";
 import {
@@ -11,11 +12,8 @@ import {
   secondaryBtn,
 } from "../../components/ui/styles";
 import { useAuth } from "../../context/AuthContext";
-import {
-  getMyBookings,
-  getMyTutorProfile,
-  updateBookingStatus,
-} from "../../services/tutorService";
+import { getTutorProfile } from "../../services/tutorProfileService";
+import { getMyBookings, updateBookingStatus } from "../../services/tutorService";
 import { formatDate, formatLKR, formatTime } from "../../utils/format";
 
 function computeProfileCompletion(profile) {
@@ -23,8 +21,7 @@ function computeProfileCompletion(profile) {
   let score = 20; // base account
   if (profile.headline?.trim()) score += 15;
   if (profile.bio?.trim()) score += 15;
-  if (profile.subjects?.length > 0) score += 15;
-  if (profile.levels?.length > 0) score += 10;
+  if (profile.offerings?.length > 0) score += 25;
   if (Number(profile.hourlyRate) > 0) score += 15;
   if (profile.qualifications?.length > 0) score += 10;
   return Math.min(100, score);
@@ -37,16 +34,14 @@ export default function TutorDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState(null);
+  const [declining, setDeclining] = useState(null);
 
   useEffect(() => {
     let ignore = false;
     setLoading(true);
     setError("");
 
-    Promise.all([
-      getMyTutorProfile(user).catch(() => null),
-      getMyBookings(user).catch(() => []),
-    ])
+    Promise.all([getTutorProfile(), getMyBookings(user)])
       .then(([prof, list]) => {
         if (ignore) return;
         setProfile(prof);
@@ -76,6 +71,7 @@ export default function TutorDashboard() {
       setError(err.message);
     } finally {
       setBusyId(null);
+      setDeclining(null);
     }
   }
 
@@ -98,6 +94,17 @@ export default function TutorDashboard() {
         </div>
       }
     >
+      <ConfirmModal
+        open={Boolean(declining)}
+        title="Decline this request?"
+        message="The student will see it as declined and the slot opens again."
+        confirmLabel="Decline request"
+        variant="danger"
+        busy={busyId !== null}
+        onConfirm={() => decide(declining.id, "declined")}
+        onCancel={() => setDeclining(null)}
+      />
+
       {error && <p className={`${errorBox} mb-6`}>{error}</p>}
 
       {/* Profile Completeness Progress Card */}
@@ -160,7 +167,7 @@ export default function TutorDashboard() {
             </div>
 
             <div className={cardClass}>
-              <p className="text-sm font-medium text-slate-600">Confirmed sessions</p>
+              <p className="text-sm font-medium text-slate-600">Accepted sessions</p>
               <p className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900">
                 {confirmed.length}
               </p>
@@ -220,10 +227,9 @@ export default function TutorDashboard() {
                       <button
                         type="button"
                         disabled={busyId !== null}
-                        onClick={() => decide(b.id, "declined")}
+                        onClick={() => setDeclining(b)}
                         className={dangerBtn}
                       >
-                        {busyId === `${b.id}-declined` && <Spinner />}
                         Decline
                       </button>
                     </>

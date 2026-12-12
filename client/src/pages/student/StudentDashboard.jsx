@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import DashboardLayout from "../../components/dashboard/DashboardLayout";
 import StatusBadge from "../../components/ui/StatusBadge";
-import { ListRowSkeleton, StatCardSkeleton } from "../../components/ui/Skeleton";
+import WifiLoader from "../../components/ui/WifiLoader";
 import { cardClass, errorBox, primaryBtn } from "../../components/ui/styles";
 import { useAuth } from "../../context/AuthContext";
 import { getMyBookings } from "../../services/tutorService";
@@ -38,6 +38,7 @@ export default function StudentDashboard() {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [studyImgError, setStudyImgError] = useState(false);
 
   useEffect(() => {
     getMyBookings(user)
@@ -61,73 +62,73 @@ export default function StudentDashboard() {
     >
       {error && <p className={`${errorBox} mb-6`}>{error}</p>}
 
-      <section aria-label="Booking summary" className="grid gap-4 sm:grid-cols-3">
-        {loading ? (
-          <>
-            <StatCardSkeleton />
-            <StatCardSkeleton />
-            <StatCardSkeleton />
-          </>
-        ) : (
-          <>
+      {loading ? (
+        <div className="py-12">
+          <WifiLoader text="Loading your dashboard" />
+        </div>
+      ) : (
+        <>
+          <section aria-label="Booking summary" className="grid gap-4 sm:grid-cols-3">
             <StatCard label="Total bookings" value={bookings.length} tone="blue" />
             <StatCard label="Awaiting tutor reply" value={pendingCount} tone="amber" />
             <StatCard label="Confirmed sessions" value={acceptedCount} tone="emerald" />
-          </>
-        )}
-      </section>
+          </section>
 
-      <section className={`${cardClass} mt-6`}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold text-slate-900">My booking requests</h2>
-          <Link to="/student/tutors" className="text-sm font-semibold text-blue-700 hover:underline">
-            Browse tutors →
-          </Link>
-        </div>
+          <section className={`${cardClass} mt-6`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-bold text-slate-900">My booking requests</h2>
+              <Link to="/student/tutors" className="text-sm font-semibold text-blue-700 hover:underline">
+                Browse tutors →
+              </Link>
+            </div>
 
-        {loading && (
-          <div className="mt-4">
-            <ListRowSkeleton count={3} />
-          </div>
-        )}
+            {bookings.length === 0 && (
+              <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-8 text-center">
+                {!studyImgError && (
+                  <img
+                    src="/images/dashboard-study.jpeg"
+                    alt="Study desk and weekly schedule illustration"
+                    onError={() => setStudyImgError(true)}
+                    className="mx-auto mb-5 h-36 w-auto rounded-2xl object-contain mix-blend-multiply"
+                  />
+                )}
+                <p className="text-base font-bold text-slate-900">
+                  No tutoring sessions booked yet
+                </p>
+                <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-600">
+                  Explore verified Sri Lankan GCE O/L and A/L tutors and request a time slot that matches your schedule.
+                </p>
+                <Link to="/student/tutors" className={`${primaryBtn} mt-5`}>
+                  Find a tutor
+                </Link>
+              </div>
+            )}
 
-        {!loading && bookings.length === 0 && (
-          <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-8 text-center">
-            <p className="text-base font-bold text-slate-900">
-              No tutoring sessions booked yet
-            </p>
-            <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-600">
-              Explore verified Sri Lankan GCE O/L and A/L tutors and request a time slot that matches your schedule.
-            </p>
-            <Link to="/student/tutors" className={`${primaryBtn} mt-5`}>
-              Find a tutor
-            </Link>
-          </div>
-        )}
+            {bookings.length > 0 && (
+              <ul className="mt-4 divide-y divide-slate-200">
+                {bookings.map((b) => (
+                  <li key={b.id} className="flex flex-wrap items-center justify-between gap-4 py-4">
+                    <div>
+                      <p className="font-bold text-slate-900">
+                        {b.subject} with{" "}
+                        <Link to={`/student/tutors/${b.tutorId}`} className="text-blue-700 hover:underline">
+                          {b.tutorName}
+                        </Link>
+                      </p>
+                      <p className="mt-1 text-sm text-slate-600">
+                        {formatDate(b.date)} at {formatTime(b.time)} · {formatLKR(b.hourlyRate)}/hr
+                      </p>
+                      {b.note && <p className="mt-1 text-xs text-slate-500">Note: {b.note}</p>}
+                    </div>
 
-        {!loading && bookings.length > 0 && (
-          <ul className="mt-4 divide-y divide-slate-200">
-            {bookings.map((b) => (
-              <li key={b.id} className="flex flex-wrap items-center justify-between gap-4 py-4">
-                <div>
-                  <p className="font-bold text-slate-900">
-                    {b.subject} with{" "}
-                    <Link to={`/student/tutors/${b.tutorId}`} className="text-blue-700 hover:underline">
-                      {b.tutorName}
-                    </Link>
-                  </p>
-                  <p className="mt-1 text-sm text-slate-600">
-                    {formatDate(b.date)} at {formatTime(b.time)} · {formatLKR(b.hourlyRate)}/hr
-                  </p>
-                  {b.note && <p className="mt-1 text-xs text-slate-500">Note: {b.note}</p>}
-                </div>
-
-                <StatusBadge status={b.status} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                    <StatusBadge status={b.status} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
+      )}
     </DashboardLayout>
   );
 }
