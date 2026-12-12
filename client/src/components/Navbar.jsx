@@ -70,26 +70,26 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 h-20 shrink-0 border-b border-blue-100/90 bg-slate-50/90 font-sans text-slate-900 shadow-2xs backdrop-blur-md">
-        <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-6 sm:px-10">
+      <header className="sticky top-0 z-40 h-22 shrink-0 border-b border-slate-200/90 bg-white/95 font-sans text-slate-900 shadow-xs backdrop-blur-md">
+        <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-6 px-6 sm:px-10">
           {/* Brand Logo */}
           <Link
             to="/"
             onClick={() => setMobileOpen(false)}
             aria-label="EduConnect home"
-            className="flex shrink-0 items-center rounded-xl transition-transform duration-150 hover:scale-[1.01] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+            className="flex shrink-0 items-center rounded-xl transition-transform duration-150 hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
           >
             <img
               src="/educonnect-horizontal-color.svg"
               alt="EduConnect"
-              className="h-11 w-auto object-contain sm:h-12"
+              className="h-12 w-auto object-contain sm:h-13"
             />
           </Link>
 
-          {/* Desktop Navigation */}
+          {/* Desktop Navigation Pill Track */}
           <nav
             aria-label="Main navigation"
-            className="hidden items-center gap-1.5 text-sm lg:flex"
+            className="hidden items-center gap-1 rounded-2xl border border-slate-200/80 bg-slate-50/90 p-1.5 text-[15px] lg:flex"
           >
             {navigation.map((item) => {
               const isActive = activeHash === item.id;
@@ -98,10 +98,10 @@ export default function Navbar() {
                   key={item.href}
                   href={item.href}
                   onClick={(e) => handleSectionClick(e, item.id)}
-                  className={`rounded-xl px-3.5 py-2 font-semibold transition-all ${
+                  className={`rounded-xl px-4 py-2 font-bold tracking-tight transition-all duration-150 ${
                     isActive
-                      ? "bg-blue-50 text-blue-700"
-                      : "text-slate-600 hover:bg-blue-100/60 hover:text-blue-700"
+                      ? "bg-blue-600 text-white shadow-xs shadow-blue-600/25"
+                      : "text-slate-700 hover:bg-blue-50 hover:text-blue-700"
                   }`}
                 >
                   {item.label}
@@ -110,21 +110,21 @@ export default function Navbar() {
             })}
           </nav>
 
-          {/* Right Actions */}
-          <div className="flex shrink-0 items-center gap-2.5 text-sm">
+          {/* Right Actions (Solid Flat Buttons) */}
+          <div className="flex shrink-0 items-center gap-3 text-[15px]">
             {user ? (
               <div onClick={() => setMobileOpen(false)}>
                 <ProfileMenu />
               </div>
             ) : (
-              <div className="hidden items-center gap-2.5 sm:flex">
+              <div className="hidden items-center gap-3 sm:flex">
                 <NavLink
                   to="/login"
                   className={({ isActive }) =>
-                    `rounded-xl px-4 py-2 font-semibold transition-all ${
+                    `rounded-xl border px-5 py-2.5 font-bold transition-all duration-150 ${
                       isActive
-                        ? "bg-blue-50 text-blue-700"
-                        : "text-slate-700 hover:bg-blue-100/60 hover:text-blue-700"
+                        ? "border-blue-600 bg-blue-50 text-blue-700"
+                        : "border-slate-300 bg-white text-slate-800 hover:border-blue-600 hover:bg-blue-50/70 hover:text-blue-700"
                     }`
                   }
                 >
@@ -134,7 +134,7 @@ export default function Navbar() {
                 <NavLink
                   to="/register"
                   className={({ isActive }) =>
-                    `rounded-xl px-4 py-2 font-semibold text-white shadow-sm shadow-blue-600/20 transition-all ${
+                    `rounded-xl px-5 py-2.5 font-bold text-white shadow-sm shadow-blue-600/25 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md ${
                       isActive ? "bg-blue-700" : "bg-blue-600 hover:bg-blue-700"
                     }`
                   }
@@ -150,14 +150,14 @@ export default function Navbar() {
               aria-label={mobileOpen ? "Close menu" : "Open menu"}
               aria-expanded={mobileOpen}
               onClick={() => setMobileOpen((prev) => !prev)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200/90 bg-white text-slate-700 shadow-2xs transition-all hover:border-blue-300 hover:text-blue-700 active:scale-95 lg:hidden"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-800 shadow-2xs transition-all hover:border-blue-600 hover:bg-blue-50 hover:text-blue-700 active:scale-95 lg:hidden"
             >
               <svg
                 viewBox="0 0 24 24"
-                className="h-5 w-5"
+                className="h-6 w-6"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2"
+                strokeWidth="2.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
@@ -180,7 +180,7 @@ export default function Navbar() {
         {/* Backdrop */}
         <div
           onClick={() => setMobileOpen(false)}
-          className={`fixed inset-0 bg-slate-950/35 backdrop-blur-xs transition-opacity duration-200 ${
+          className={`fixed inset-0 bg-slate-950/40 backdrop-blur-xs transition-opacity duration-200 ${
             mobileOpen ? "opacity-100" : "opacity-0"
           }`}
         />
@@ -194,7 +194,7 @@ export default function Navbar() {
         >
           <div>
             {/* Drawer Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-4">
               <Link
                 to="/"
                 onClick={() => setMobileOpen(false)}
@@ -203,7 +203,7 @@ export default function Navbar() {
                 <img
                   src="/educonnect-horizontal-color.svg"
                   alt="EduConnect"
-                  className="h-9 w-auto object-contain"
+                  className="h-10 w-auto object-contain"
                 />
               </Link>
 
@@ -211,11 +211,11 @@ export default function Navbar() {
                 type="button"
                 aria-label="Close navigation drawer"
                 onClick={() => setMobileOpen(false)}
-                className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
               >
                 <svg
                   viewBox="0 0 24 24"
-                  className="h-4 w-4"
+                  className="h-5 w-5"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="2.2"
@@ -228,7 +228,7 @@ export default function Navbar() {
             </div>
 
             {/* Navigation Links */}
-            <nav className="mt-5 space-y-1">
+            <nav className="mt-6 space-y-1.5">
               {navigation.map((item) => {
                 const isActive = activeHash === item.id;
                 return (
@@ -236,10 +236,10 @@ export default function Navbar() {
                     key={item.href}
                     href={item.href}
                     onClick={(e) => handleSectionClick(e, item.id)}
-                    className={`group flex items-center justify-between rounded-xl px-3.5 py-3 text-sm transition-all ${
+                    className={`group flex items-center justify-between rounded-xl px-4 py-3.5 text-[15px] transition-all ${
                       isActive
-                        ? "bg-blue-50 font-bold text-blue-700"
-                        : "font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-950"
+                        ? "bg-blue-600 font-bold text-white shadow-xs"
+                        : "font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-700"
                     }`}
                   >
                     <span>{item.label}</span>
@@ -248,7 +248,7 @@ export default function Navbar() {
                       fill="currentColor"
                       aria-hidden="true"
                       className={`h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 ${
-                        isActive ? "text-blue-600" : "text-slate-400"
+                        isActive ? "text-blue-100" : "text-slate-400 group-hover:text-blue-600"
                       }`}
                     >
                       <path
@@ -263,21 +263,21 @@ export default function Navbar() {
             </nav>
           </div>
 
-          {/* Drawer Footer Actions */}
-          <div className="border-t border-slate-100 pt-5">
+          {/* Drawer Footer Actions (Solid Flat Buttons) */}
+          <div className="border-t border-slate-200 pt-5">
             {user ? (
               <div className="space-y-2.5">
                 <Link
                   to={homePathForRole(user.role)}
                   onClick={() => setMobileOpen(false)}
-                  className="flex h-11 w-full items-center justify-center rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700"
+                  className="flex h-12 w-full items-center justify-center rounded-xl bg-blue-600 px-4 text-[15px] font-bold text-white shadow-sm transition hover:bg-blue-700"
                 >
                   Go to Dashboard
                 </Link>
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="h-11 w-full rounded-xl bg-rose-50 px-4 text-sm font-semibold text-rose-600 transition hover:bg-rose-100"
+                  className="h-11 w-full rounded-xl bg-rose-50 px-4 text-sm font-bold text-rose-600 transition hover:bg-rose-100"
                 >
                   Log out
                 </button>
@@ -287,14 +287,14 @@ export default function Navbar() {
                 <Link
                   to="/register"
                   onClick={() => setMobileOpen(false)}
-                  className="flex h-11 w-full items-center justify-center rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700"
+                  className="flex h-12 w-full items-center justify-center rounded-xl bg-blue-600 px-4 text-[15px] font-bold text-white shadow-sm transition hover:bg-blue-700"
                 >
                   Create free account
                 </Link>
                 <Link
                   to="/login"
                   onClick={() => setMobileOpen(false)}
-                  className="flex h-11 w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                  className="flex h-12 w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-[15px] font-bold text-slate-800 transition hover:bg-slate-50"
                 >
                   Log in
                 </Link>

@@ -118,6 +118,8 @@ export default function LoginPage() {
         "Secure payments with refund support",
         "Reviews from completed sessions only",
       ]}
+      imageSrc="/images/auth-login.jpg"
+      imageAlt="Sri Lankan university tutor mentoring a student at a sunlit study desk"
     >
       <h2 className="text-3xl font-bold tracking-tight">Welcome back</h2>
 
@@ -145,7 +147,7 @@ export default function LoginPage() {
                   className="peer sr-only"
                 />
 
-                <span className="block rounded-lg px-3 py-2.5 text-center text-sm font-semibold text-slate-600 transition-colors hover:text-slate-900 peer-checked:bg-white peer-checked:text-slate-900 peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-600">
+                <span className="block rounded-lg px-3 py-2.5 text-center text-sm font-semibold text-slate-600 transition-colors hover:text-slate-900 peer-checked:bg-blue-600 peer-checked:text-white peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-600">
                   {item.label}
                 </span>
               </label>
@@ -197,7 +199,7 @@ export default function LoginPage() {
               aria-label={showPassword ? "Hide password" : "Show password"}
               aria-pressed={showPassword}
               onClick={() => setShowPassword(!showPassword)}
-              className={`absolute inset-y-0 right-0 rounded-r-xl px-4 text-sm font-semibold text-blue-700 transition-colors hover:text-blue-900 ${focusRing}`}
+              className={`absolute inset-y-0 right-0 rounded-r-xl px-4 text-sm font-semibold text-blue-600 transition-colors hover:text-blue-700 ${focusRing}`}
             >
               {showPassword ? "Hide" : "Show"}
             </button>
@@ -221,7 +223,7 @@ export default function LoginPage() {
             type="button"
             disabled
             title="Password recovery is not implemented yet"
-            className="font-semibold text-blue-700 disabled:opacity-50"
+            className="font-semibold text-blue-600 disabled:opacity-50"
           >
             Forgot password?
           </button>
@@ -274,7 +276,7 @@ export default function LoginPage() {
           New to EduConnect?{" "}
           <Link
             to="/register"
-            className={`rounded font-semibold text-blue-700 hover:underline ${focusRing}`}
+            className={`rounded font-semibold text-blue-600 hover:text-blue-700 hover:underline ${focusRing}`}
           >
             Create an account
           </Link>
