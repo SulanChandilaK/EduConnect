@@ -1,18 +1,12 @@
 const express = require('express');
 const pool = require('../config/db');
 const { authenticate } = require('../middlewares/auth');
+const { authorize } = require('../middlewares/authorize');
 
 const router = express.Router();
 
-router.patch('/me', authenticate, async (req, res, next) => {
+router.patch('/me', authenticate, authorize('student', 'tutor'), async (req, res, next) => {
   try {
-    if (!['student', 'tutor'].includes(req.user.role)) {
-      return res.status(403).json({
-        status: 'error',
-        message: 'This operation is available to students and tutors only.',
-      });
-    }
-
     const body = req.body;
 
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
