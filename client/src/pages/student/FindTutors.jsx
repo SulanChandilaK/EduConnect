@@ -19,7 +19,6 @@ const EMPTY_FILTERS = {
   subject: "",
   level: "",
   maxPrice: "",
-  minRating: "",
   day: "",
 };
 
@@ -27,7 +26,6 @@ const FILTER_LABELS = {
   subject: "Subject",
   level: "Level",
   maxPrice: "Max LKR",
-  minRating: "Min Rating",
   day: "Day",
 };
 
@@ -98,26 +96,10 @@ function TutorCard({ tutor }) {
         </div>
 
         <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
-          <div>
-            <p className="text-xs font-semibold text-slate-700">
-              {tutor.reviewCount > 0 ? (
-                <>
-                  <span className="text-amber-500">★</span>{" "}
-                  {tutor.rating.toFixed(1)}
-                  <span className="font-normal text-slate-500">
-                    {" "}
-                    ({tutor.reviewCount})
-                  </span>
-                </>
-              ) : (
-                "New tutor"
-              )}
-            </p>
-            <p className="mt-0.5 text-sm font-extrabold text-slate-900">
-              {formatLKR(tutor.hourlyRate)}{" "}
-              <span className="text-xs font-normal text-slate-500">/ hr</span>
-            </p>
-          </div>
+          <p className="text-sm font-extrabold text-slate-900">
+            {formatLKR(tutor.hourlyRate)}{" "}
+            <span className="text-xs font-normal text-slate-500">/ hr</span>
+          </p>
 
           <Link to={`/student/tutors/${tutor.id}`} className={primaryBtn}>
             View profile
@@ -163,11 +145,11 @@ export default function FindTutors() {
   return (
     <DashboardLayout
       title="Find a tutor"
-      subtitle="Search verified Sri Lankan tutors by subject, level, price, rating and availability."
+      subtitle="Search verified Sri Lankan tutors by subject, level, price and availability."
     >
       <form
         onSubmit={(e) => e.preventDefault()}
-        className={`${cardClass} grid gap-4 sm:grid-cols-2 lg:grid-cols-5`}
+        className={`${cardClass} grid gap-4 sm:grid-cols-2 lg:grid-cols-4`}
       >
         <div>
           <label htmlFor="subject" className={labelClass}>Subject</label>
@@ -201,16 +183,6 @@ export default function FindTutors() {
             onChange={update("maxPrice")}
             className={inputClass}
           />
-        </div>
-
-        <div>
-          <label htmlFor="minRating" className={labelClass}>Minimum rating</label>
-          <select id="minRating" value={filters.minRating} onChange={update("minRating")} className={inputClass}>
-            <option value="">Any rating</option>
-            <option value="4.5">4.5 and above</option>
-            <option value="4">4.0 and above</option>
-            <option value="3">3.0 and above</option>
-          </select>
         </div>
 
         <div>
