@@ -10,7 +10,9 @@ export function weekdayOf(dateISO) {
 }
 
 export function formatDate(dateISO) {
-  return new Date(`${dateISO}T00:00:00`).toLocaleDateString("en-GB", {
+  // Accepts "YYYY-MM-DD" and full timestamps from the server
+  const value = dateISO.length === 10 ? `${dateISO}T00:00:00` : dateISO;
+  return new Date(value).toLocaleDateString("en-GB", {
     weekday: "short",
     day: "numeric",
     month: "short",

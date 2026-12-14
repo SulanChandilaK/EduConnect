@@ -71,7 +71,7 @@ export default function StudentDashboard() {
           <section aria-label="Booking summary" className="grid gap-4 sm:grid-cols-3">
             <StatCard label="Total bookings" value={bookings.length} tone="blue" />
             <StatCard label="Awaiting tutor reply" value={pendingCount} tone="amber" />
-            <StatCard label="Confirmed sessions" value={acceptedCount} tone="emerald" />
+            <StatCard label="Accepted sessions" value={acceptedCount} tone="emerald" />
           </section>
 
           <section className={`${cardClass} mt-6`}>
