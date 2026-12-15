@@ -294,13 +294,11 @@ function HeroVisual({ verifiedCount }) {
 
   return (
     <div className="group/hero relative mx-auto w-full max-w-[23rem] sm:max-w-[25rem]">
-      {/* Decorative soft outer halo */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -inset-3 rounded-t-full rounded-b-[2.25rem] bg-blue-600/10 blur-2xl transition-opacity duration-500 group-hover/hero:opacity-90"
       />
 
-      {/* Compact, proportionate blue backdrop arch */}
       <div className="relative mx-auto flex aspect-4/4.3 w-full items-end justify-center overflow-hidden rounded-t-full rounded-b-3xl bg-linear-to-b from-blue-600 via-blue-700 to-blue-950 shadow-2xl shadow-blue-950/20 ring-1 ring-white/20">
         <div
           aria-hidden="true"
@@ -371,7 +369,9 @@ function HeroVisual({ verifiedCount }) {
             <p className="text-[11px] font-bold text-emerald-700">100% Vetted</p>
           </div>
           <p className="text-sm font-extrabold text-slate-900">
-            {verifiedCount} Verified {verifiedCount === 1 ? "Tutor" : "Tutors"}
+            {verifiedCount > 0
+              ? `${verifiedCount} Verified ${verifiedCount === 1 ? "Tutor" : "Tutors"}`
+              : "Verified Tutors"}
           </p>
         </div>
       </a>
@@ -399,12 +399,18 @@ export default function Landing() {
   const [openFaq, setOpenFaq] = useState(0);
   const [whyImgError, setWhyImgError] = useState(false);
 
-  // Live verified tutors from the API so subject counts reflect actual registered tutors
   const [registeredTutors, setRegisteredTutors] = useState([]);
-  const [countsLoading, setCountsLoading] = useState(true);
+  const [countsLoading, setCountsLoading] = useState(false);
 
   useEffect(() => {
+    if (!user) {
+      setRegisteredTutors([]);
+      setCountsLoading(false);
+      return;
+    }
+
     let ignore = false;
+    setCountsLoading(true);
     getTutors({})
       .then((list) => {
         if (!ignore && Array.isArray(list)) {
@@ -420,12 +426,13 @@ export default function Landing() {
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [user]);
 
   function getTutorCountForSubject(subjectName) {
-    return registeredTutors.filter((t) =>
-      Array.isArray(t.subjects) &&
-      t.subjects.some((s) => s.toLowerCase() === subjectName.toLowerCase())
+    return registeredTutors.filter(
+      (t) =>
+        Array.isArray(t.subjects) &&
+        t.subjects.some((s) => s.toLowerCase() === subjectName.toLowerCase())
     ).length;
   }
 
@@ -557,7 +564,11 @@ export default function Landing() {
             {[
               {
                 icon: "shield",
-                value: countsLoading ? "..." : `${registeredTutors.length}`,
+                value: !user
+                  ? "Verified"
+                  : countsLoading
+                  ? "..."
+                  : `${registeredTutors.length}`,
                 label: "Verified Tutors",
               },
               { icon: "users", value: "100%", label: "Credential Checked" },
@@ -582,10 +593,7 @@ export default function Landing() {
         </section>
 
         {/* 3. INTERACTIVE POPULAR SUBJECTS WITH LIVE TUTOR COUNTS */}
-        <section
-          id="subjects"
-          className="scroll-mt-24 bg-white py-18"
-        >
+        <section id="subjects" className="scroll-mt-24 bg-white py-18">
           <div className="mx-auto max-w-7xl px-6 sm:px-10">
             <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
               <div>
@@ -651,12 +659,14 @@ export default function Landing() {
                       </div>
                       <span
                         className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                          count > 0
+                          user && count > 0
                             ? "bg-blue-50 text-blue-700 group-hover:bg-blue-600 group-hover:text-white"
                             : "bg-slate-100 text-slate-600 group-hover:bg-blue-600 group-hover:text-white"
                         }`}
                       >
-                        {countsLoading
+                        {!user
+                          ? "Explore →"
+                          : countsLoading
                           ? "..."
                           : `${count} ${count === 1 ? "tutor" : "tutors"}`}
                       </span>
@@ -805,11 +815,9 @@ export default function Landing() {
             </div>
 
             <div className="lg:col-span-5">
-              {/* 3D Pop-Out Mentor Verification Card (supports transparent PNG cutout) */}
+              {/* 3D Pop-Out Mentor Verification Card */}
               <div className="group/mentor relative mx-auto max-w-[22.5rem] pt-10">
-                {/* Main Blue Card */}
                 <div className="relative rounded-3xl bg-linear-to-br from-blue-600 via-blue-800 to-blue-950 px-5 pb-5 pt-0 text-white shadow-2xl shadow-blue-950/20 ring-1 ring-white/15">
-                  {/* Subtle decorative glow & dots */}
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl"
@@ -825,7 +833,6 @@ export default function Landing() {
                     <div className="absolute left-1/2 top-4 h-44 w-44 -translate-x-1/2 rounded-full bg-amber-300/25 blur-2xl" />
                   </div>
 
-                  {/* Pop-out Portrait Container (extends -mt-10 above card top edge) */}
                   <div className="relative z-20 -mt-10 flex h-64 items-end justify-center overflow-visible">
                     {!whyImgError ? (
                       <img
@@ -851,7 +858,6 @@ export default function Landing() {
                     )}
                   </div>
 
-                  {/* Vetting Checklist Panel + Top-Left Floating Pill */}
                   <div className="relative z-20 space-y-2.5 rounded-2xl border border-white/15 bg-blue-950/55 p-4 pt-6 backdrop-blur-md">
                     <div className="animate-float absolute -top-5 -left-4 z-30 flex items-center gap-2 rounded-2xl border border-slate-200/90 bg-white/95 px-3 py-2 shadow-xl shadow-slate-900/15 backdrop-blur-md sm:-left-6">
                       <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-emerald-100 text-emerald-700">
@@ -895,10 +901,7 @@ export default function Landing() {
         </section>
 
         {/* 6. TOP-RATED TUTORS WITH INTERACTIVE MEDIUM FILTER */}
-        <section
-          id="find-tutors"
-          className="bg-slate-50/80 scroll-mt-24 py-18"
-        >
+        <section id="find-tutors" className="bg-slate-50/80 scroll-mt-24 py-18">
           <div className="mx-auto max-w-7xl px-6 sm:px-10">
             <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
               <div>
@@ -1005,7 +1008,7 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* 7. STUDENT & PARENT TESTIMONIALS (DEEP BLUE COMMUNITY BAND) */}
+        {/* 7. STUDENT & PARENT TESTIMONIALS */}
         <section className="relative isolate overflow-hidden bg-linear-to-br from-blue-950 via-blue-900 to-slate-950 py-18 text-white">
           <div
             aria-hidden="true"
@@ -1059,10 +1062,7 @@ export default function Landing() {
         </section>
 
         {/* 8. FAQ ACCORDION */}
-        <section
-          id="faq"
-          className="scroll-mt-24 bg-slate-50 py-18"
-        >
+        <section id="faq" className="scroll-mt-24 bg-slate-50 py-18">
           <div className="mx-auto max-w-3xl px-6 sm:px-10">
             <div className="mb-10 text-center">
               <p className="text-xs font-bold tracking-wider text-blue-600 uppercase">
