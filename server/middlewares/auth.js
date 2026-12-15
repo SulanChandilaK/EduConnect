@@ -30,7 +30,7 @@ const authenticate = async (req, res, next) => {
       });
     }
 
-    const secret = process.env.JWT_SECRET || 'secret';
+    const secret = process.env.JWT_SECRET;
     let decoded;
     try {
       decoded = jwt.verify(token, secret);
