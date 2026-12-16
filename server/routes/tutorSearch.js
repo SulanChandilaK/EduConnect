@@ -131,4 +131,98 @@ router.get('/', authenticate, async (req, res) => {
   }
 });
 
+// ---- Single public tutor profile ------------------------------------------
+
+function parseQualifications(value) {
+  if (!value) return [];
+
+  try {
+    const parsed = JSON.parse(value);
+
+    if (Array.isArray(parsed)) {
+      return parsed.filter((item) => typeof item === 'string');
+    }
+  } catch {
+    // Older records may contain plain text instead of JSON.
+  }
+
+  return [String(value)];
+}
+
+// GET /api/tutors/:id: one verified tutor's public profile (any logged-in user)
+router.get(
+  '/:id',
+  // Only numeric ids are handled here. Anything else (such as "me") falls
+  // through to the tutor-only router mounted after this one.
+  (req, res, next) => (/^\d+$/.test(req.params.id) ? next() : next('route')),
+  authenticate,
+  async (req, res) => {
+    try {
+      const [rows] = await pool.query(
+        `SELECT tp.id, u.full_name, tp.headline, tp.bio, tp.hourly_rate, tp.qualifications
+         FROM tutor_profiles tp
+         JOIN users u ON u.id = tp.user_id
+         WHERE tp.id = ?
+           AND tp.verification_status = 'verified'
+           AND u.status = 'active'`,
+        [Number(req.params.id)]
+      );
+
+      // Same answer for "does not exist", "not verified" and "suspended",
+      // so the endpoint does not reveal which tutor accounts exist.
+      if (rows.length === 0) {
+        return res.status(404).json({
+          status: 'error',
+          message: 'Tutor not found.',
+        });
+      }
+
+      const tutor = rows[0];
+
+      const [offerings] = await pool.query(
+        `SELECT subject, academic_level
+         FROM tutor_offerings
+         WHERE tutor_profile_id = ?
+         ORDER BY subject, academic_level`,
+        [tutor.id]
+      );
+
+      const subjects = [...new Set(offerings.map((o) => o.subject))];
+      const levels = [...new Set(offerings.map((o) => o.academic_level))];
+
+      // Only public fields: no email, mobile, user id or documents.
+      return res.json({
+        status: 'success',
+        data: {
+          tutor: {
+            id: tutor.id,
+            fullName: tutor.full_name,
+            headline: tutor.headline || '',
+            bio: tutor.bio || '',
+            hourlyRate: Number(tutor.hourly_rate),
+            qualifications: parseQualifications(tutor.qualifications),
+            subjects,
+            levels,
+            offerings: offerings.map((o) => ({
+              subject: o.subject,
+              academicLevel: o.academic_level,
+            })),
+            photo: null, // no photo column yet
+            status: 'verified',
+            rating: 0, // placeholder until reviews exist
+            reviewCount: 0,
+            availability: {}, // filled in once the availability table exists
+          },
+        },
+      });
+    } catch (error) {
+      console.error('Tutor profile lookup failed:', error);
+      return res.status(500).json({
+        status: 'error',
+        message: 'Unable to load the tutor profile.',
+      });
+    }
+  }
+);
+
 module.exports = router;

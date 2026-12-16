@@ -249,3 +249,54 @@ Search verified tutors. Only tutors with an approved profile and an active accou
   - `page` (number, default 1), `limit` (number, default 12, max 50)
 - **Success Response (200 OK):** `data.tutors` (array with `id`, `fullName`, `headline`, `bio`, `hourlyRate`, `subjects`, `levels`, `rating`, `reviewCount`) and `data.pagination` (`page`, `limit`, `total`, `totalPages`)
 - **Error Response (400):** invalid `minPrice` or `maxPrice`
+
+#### `GET /tutors/:id`
+
+Returns the public profile of one verified tutor. Available to any logged-in user (student, tutor or admin).
+
+**Headers:** `Authorization: Bearer <token>`
+
+**Path parameter:** `id` is the tutor profile id, the same `id` returned by `GET /tutors`. It must be a number.
+
+**Success response (200):**
+
+```json
+{
+  "status": "success",
+  "data": {
+    "tutor": {
+      "id": 1,
+      "fullName": "Test Tutor One",
+      "headline": "ICT tutor for A/L and O/L",
+      "bio": "Test bio",
+      "hourlyRate": 2000,
+      "qualifications": ["BSc Information Systems"],
+      "subjects": ["ICT"],
+      "levels": ["GCE A/L", "GCE O/L"],
+      "offerings": [
+        { "subject": "ICT", "academicLevel": "GCE A/L" },
+        { "subject": "ICT", "academicLevel": "GCE O/L" }
+      ],
+      "photo": null,
+      "status": "verified",
+      "rating": 0,
+      "reviewCount": 0,
+      "availability": {}
+    }
+  }
+}
+```
+
+**Notes:**
+- Only verified tutors with an active account are returned.
+- `photo`, `rating`, `reviewCount` and `availability` are placeholders until profile images, reviews and availability are built.
+- Email, mobile number, user id and documents are never included.
+
+**Errors:**
+
+| Status | When |
+|---|---|
+| 401 | Token missing, invalid or expired |
+| 404 | Tutor does not exist, is not verified, or the account is suspended (same message for all three) |
+
+A non-numeric id such as `/tutors/me` is not handled by this endpoint. `GET /tutors/me` remains the tutor-only "my profile" endpoint.
