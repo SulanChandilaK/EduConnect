@@ -2,6 +2,23 @@ const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
 
+// Refuse to start without a JWT secret. Never fall back to a guessable default.
+const WEAK_JWT_SECRETS = ['secret', 'secret_key', 'changeme', 'your_jwt_secret'];
+const jwtSecret = process.env.JWT_SECRET;
+
+if (!jwtSecret) {
+  console.error('JWT_SECRET is not set. Add a long random value to server/.env (see .env.example).');
+  process.exit(1);
+}
+
+if (WEAK_JWT_SECRETS.includes(jwtSecret) || jwtSecret.length < 32) {
+  if (process.env.NODE_ENV === 'production') {
+    console.error('JWT_SECRET is too weak for production. Use at least 32 random characters.');
+    process.exit(1);
+  }
+  console.warn('WARNING: JWT_SECRET is weak. Generate a strong one (see .env.example) before sharing or deploying.');
+}
+
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
 const tutorSearchRoutes = require('./routes/tutorSearch');
