@@ -300,3 +300,27 @@ Returns the public profile of one verified tutor. Available to any logged-in use
 | 404 | Tutor does not exist, is not verified, or the account is suspended (same message for all three) |
 
 A non-numeric id such as `/tutors/me` is not handled by this endpoint. `GET /tutors/me` remains the tutor-only "my profile" endpoint.
+
+#### `GET /tutors/me/availability`
+
+Tutor only. Returns the logged-in tutor's weekly one-hour slots. Days with no slots are left out.
+
+**Response 200**
+```json
+{ "status": "success", "data": { "availability": { "Monday": ["16:00", "17:00"], "Saturday": ["09:00"] } } }
+```
+
+#### `PUT /tutors/me/availability`
+
+Tutor only. Replaces the whole week. Saving does **not** change the tutor's verification status.
+
+**Body**
+```json
+{ "availability": { "Monday": ["16:00", "17:00"], "Saturday": ["09:00"] } }
+```
+
+- Days: full names, `Monday` to `Sunday`.
+- Times: one-hour slots on the hour, `"HH:00"` (for example `"08:00"`, `"16:00"`). Duplicates are ignored.
+- Send `{ "availability": {} }` to clear the week.
+
+**Responses:** 200 saved (returns the saved week) · 400 bad day, time or shape · 401 no or invalid token · 403 not a tutor · 404 tutor profile missing
