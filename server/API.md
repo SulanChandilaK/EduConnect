@@ -324,3 +324,65 @@ Tutor only. Replaces the whole week. Saving does **not** change the tutor's veri
 - Send `{ "availability": {} }` to clear the week.
 
 **Responses:** 200 saved (returns the saved week) · 400 bad day, time or shape · 401 no or invalid token · 403 not a tutor · 404 tutor profile missing
+
+### Bookings
+
+All booking endpoints need `Authorization: Bearer <token>`. A booking object looks like this:
+
+```json
+{
+  "id": 3,
+  "tutorId": 1,
+  "tutorName": "Tutor A",
+  "studentId": 4,
+  "studentName": "Student B",
+  "subject": "ICT",
+  "date": "2026-12-21",
+  "time": "16:00",
+  "note": "",
+  "hourlyRate": 2500,
+  "status": "pending",
+  "createdAt": "2026-12-18T17:53:09.000Z"
+}
+```
+
+`tutorId` is the tutor profile id (the same `id` as `GET /tutors`). `status` is `pending`, `accepted` or `declined`.
+
+#### `GET /bookings/booked-slots?tutorId=1&date=2026-12-21`
+
+Any logged-in user. Returns the times already taken (pending or accepted) for that tutor on that date.
+
+**Response 200:** `{ "status": "success", "data": { "slots": ["16:00"] } }`
+
+**Errors:** 400 missing or invalid `tutorId` / `date`
+
+#### `POST /bookings`
+
+Student only. Sends a booking request. It starts as `pending`.
+
+**Body**
+```json
+{ "tutorId": 1, "subject": "ICT", "date": "2026-12-21", "time": "16:00", "note": "Optional message" }
+```
+
+Rules checked by the server:
+- The tutor must be verified and active (otherwise 404).
+- The tutor must teach the subject, and the date's weekday and time must be in the tutor's weekly availability (otherwise 400).
+- The date and time must be in the future, in Sri Lanka time (otherwise 400).
+- Only one pending or accepted booking can exist per tutor, date and time. This is enforced by the database, so two students sending the same slot at the same moment cannot both succeed (the second gets 409).
+
+**Responses:** 201 `data.booking` · 400 invalid input or rule broken · 403 not a student · 404 tutor not found · 409 slot just taken
+
+#### `GET /bookings/me`
+
+Student or tutor. A student gets the bookings they made; a tutor gets the bookings made to them. Sorted by date and time.
+
+**Response 200:** `{ "status": "success", "data": { "bookings": [ ...booking objects ] } }`
+
+#### `PATCH /bookings/:id`
+
+Tutor only, and only for their own bookings. Accepts or declines a pending request. A declined booking frees the slot for other students.
+
+**Body:** `{ "status": "accepted" }` or `{ "status": "declined" }`
+
+**Responses:** 200 `data.booking` · 400 invalid status · 403 not a tutor · 404 booking not found (or belongs to another tutor) · 409 already accepted or declined
