@@ -4,6 +4,17 @@ const { authenticate } = require('../middlewares/auth');
 
 const router = express.Router();
 
+// Day names must match what the availability API saves
+const DAYS = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
 // GET /api/tutors: search verified tutors (any logged-in user)
 router.get('/', authenticate, async (req, res) => {
   try {
@@ -15,6 +26,7 @@ router.get('/', authenticate, async (req, res) => {
     // 2. Read filters
     const subject = String(req.query.subject || '').trim();
     const level = String(req.query.level || '').trim();
+    const day = String(req.query.day || '').trim();
 
     const parsePrice = (value) =>
       value === undefined || value === '' ? null : Number(value);
@@ -31,15 +43,47 @@ router.get('/', authenticate, async (req, res) => {
       });
     }
 
+    if (day && !DAYS.includes(day)) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'day must be a full day name, from Monday to Sunday.',
+      });
+    }
+
     // 3. Sorting: only these options are allowed (never trust raw input in SQL)
+    // "recommended" is our documented initial ordering (rating comes in PR4):
+    //   1) most open slots (on the chosen day, or in the whole week)
+    //   2) earliest start time on the chosen day (only when a day is chosen)
+    //   3) lower hourly rate
+    let recommended = 'slot_count DESC, ';
+    if (day) {
+      recommended += 'av.first_slot ASC, ';
+    }
+    recommended += 'tp.hourly_rate ASC, tp.id ASC';
+
     const sortOptions = {
+      recommended: recommended,
       newest: 'tp.created_at DESC, tp.id DESC',
       price_asc: 'tp.hourly_rate ASC, tp.id DESC',
       price_desc: 'tp.hourly_rate DESC, tp.id DESC',
     };
-    const orderBy = sortOptions[req.query.sort] || sortOptions.newest;
+    const orderBy = sortOptions[req.query.sort] || sortOptions.recommended;
 
-    // 4. Build the WHERE clause. Always: verified + active only
+    // 4. Count each tutor's weekly slots (only the chosen day, if there is one)
+    const slotParams = [];
+    let slotWhere = '';
+    if (day) {
+      slotWhere = 'WHERE day_of_week = ?';
+      slotParams.push(day);
+    }
+    const slotJoin = `LEFT JOIN (
+        SELECT tutor_profile_id, COUNT(*) AS slot_count, MIN(start_time) AS first_slot
+        FROM tutor_availability
+        ${slotWhere}
+        GROUP BY tutor_profile_id
+      ) av ON av.tutor_profile_id = tp.id`;
+
+    // 5. Build the WHERE clause. Always: verified + active only
     const where = ["tp.verification_status = 'verified'", "u.status = 'active'"];
     const params = [];
 
@@ -65,27 +109,36 @@ router.get('/', authenticate, async (req, res) => {
       where.push('tp.hourly_rate <= ?');
       params.push(maxPrice);
     }
+    if (day) {
+      // The tutor must have at least one slot on that day
+      where.push('av.slot_count > 0');
+    }
 
     const fromClause = `FROM tutor_profiles tp
       JOIN users u ON u.id = tp.user_id
+      ${slotJoin}
       WHERE ${where.join(' AND ')}`;
 
-    // 5. Count all matches (for the pagination info)
+    // The slot params come first because the join appears before the WHERE
+    const allParams = [...slotParams, ...params];
+
+    // 6. Count all matches (for the pagination info)
     const [[{ total }]] = await pool.query(
       `SELECT COUNT(*) AS total ${fromClause}`,
-      params
+      allParams
     );
 
-    // 6. Fetch just this page of tutors
+    // 7. Fetch just this page of tutors
     const [rows] = await pool.query(
-      `SELECT tp.id, u.full_name, tp.headline, tp.bio, tp.hourly_rate
+      `SELECT tp.id, u.full_name, tp.headline, tp.bio, tp.hourly_rate,
+              COALESCE(av.slot_count, 0) AS slot_count
        ${fromClause}
        ORDER BY ${orderBy}
        LIMIT ? OFFSET ?`,
-      [...params, limit, offset]
+      [...allParams, limit, offset]
     );
 
-    // 7. Fetch the subjects/levels for the tutors on this page
+    // 8. Fetch the subjects/levels for the tutors on this page
     const subjectsByTutor = {};
     const levelsByTutor = {};
     if (rows.length > 0) {
@@ -104,7 +157,7 @@ router.get('/', authenticate, async (req, res) => {
       }
     }
 
-    // 8. Send only public fields (no email, mobile or documents)
+    // 9. Send only public fields (no email, mobile or documents)
     return res.json({
       status: 'success',
       data: {
@@ -116,6 +169,7 @@ router.get('/', authenticate, async (req, res) => {
           hourlyRate: Number(row.hourly_rate),
           subjects: subjectsByTutor[row.id] || [],
           levels: levelsByTutor[row.id] || [],
+          availableSlots: Number(row.slot_count), // on the chosen day, or per week
           rating: 0, // placeholder until reviews (Module 7) exist
           reviewCount: 0,
         })),
