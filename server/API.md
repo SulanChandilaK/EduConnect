@@ -245,10 +245,15 @@ Search verified tutors. Only tutors with an approved profile and an active accou
   - `subject` (string): exact subject, e.g. `ICT`
   - `level` (string): exact academic level, e.g. `GCE A/L`
   - `minPrice`, `maxPrice` (number): hourly rate range
-  - `sort` (string): `newest` (default), `price_asc`, `price_desc`
+  - `day` (string): full day name, `Monday` to `Sunday` (case-sensitive, same as the availability API). Only tutors with at least one weekly slot on that day are returned.
+  - `sort` (string): `recommended` (default), `newest`, `price_asc`, `price_desc`
   - `page` (number, default 1), `limit` (number, default 12, max 50)
-- **Success Response (200 OK):** `data.tutors` (array with `id`, `fullName`, `headline`, `bio`, `hourlyRate`, `subjects`, `levels`, `rating`, `reviewCount`) and `data.pagination` (`page`, `limit`, `total`, `totalPages`)
-- **Error Response (400):** invalid `minPrice` or `maxPrice`
+- **Recommended order (initial ranking, ratings will be added in PR4):**
+  1. Most open slots (on the chosen `day`, or across the whole week if no day is given)
+  2. Earliest start time on the chosen day (only when `day` is given)
+  3. Lower hourly rate
+- **Success Response (200 OK):** `data.tutors` (array with `id`, `fullName`, `headline`, `bio`, `hourlyRate`, `subjects`, `levels`, `availableSlots`, `rating`, `reviewCount`) and `data.pagination` (`page`, `limit`, `total`, `totalPages`). `availableSlots` is the number of weekly slots on the chosen day, or for the whole week if no day is given. It does not subtract bookings; use `GET /bookings/booked-slots` for a real date.
+- **Error Response (400):** invalid `minPrice` or `maxPrice`, or a `day` that is not `Monday` to `Sunday`
 
 #### `GET /tutors/:id`
 
@@ -324,28 +329,3 @@ Tutor only. Replaces the whole week. Saving does **not** change the tutor's veri
 - Send `{ "availability": {} }` to clear the week.
 
 **Responses:** 200 saved (returns the saved week) · 400 bad day, time or shape · 401 no or invalid token · 403 not a tutor · 404 tutor profile missing
-
-```
-
-### Edit: `server/API.md`
-
-Find the heading **GET /tutors** (the line `#### ` followed by GET /tutors) and select everything from it down to just before the **GET /tutors/:id** heading. Replace that whole section with the text below. (Or replace the whole file with `step3-files/API.md`, which is main @ 6a8622b plus this change. Only do that if the booking PR has **not** been merged yet, otherwise you would lose the booking docs.)
-
-````markdown
-#### `GET /tutors`
-Search verified tutors. Only tutors with an approved profile and an active account are returned.
-
-- **Authentication:** Required (Bearer Token, any role)
-- **Query Parameters (all optional):**
-  - `subject` (string): exact subject, e.g. `ICT`
-  - `level` (string): exact academic level, e.g. `GCE A/L`
-  - `minPrice`, `maxPrice` (number): hourly rate range
-  - `day` (string): full day name, `Monday` to `Sunday` (case-sensitive, same as the availability API). Only tutors with at least one weekly slot on that day are returned.
-  - `sort` (string): `recommended` (default), `newest`, `price_asc`, `price_desc`
-  - `page` (number, default 1), `limit` (number, default 12, max 50)
-- **Recommended order (initial ranking, ratings will be added in PR4):**
-  1. Most open slots (on the chosen `day`, or across the whole week if no day is given)
-  2. Earliest start time on the chosen day (only when `day` is given)
-  3. Lower hourly rate
-- **Success Response (200 OK):** `data.tutors` (array with `id`, `fullName`, `headline`, `bio`, `hourlyRate`, `subjects`, `levels`, `availableSlots`, `rating`, `reviewCount`) and `data.pagination` (`page`, `limit`, `total`, `totalPages`). `availableSlots` is the number of weekly slots on the chosen day, or for the whole week if no day is given. It does not subtract bookings; use `GET /bookings/booked-slots` for a real date.
-- **Error Response (400):** invalid `minPrice` or `maxPrice`, or a `day` that is not `Monday` to `Sunday`
