@@ -25,6 +25,7 @@ const tutorSearchRoutes = require('./routes/tutorSearch');
 const tutorAvailabilityRoutes = require('./routes/tutorAvailability');
 const tutorRoutes = require('./routes/tutors');
 const tutorDocumentRoutes = require('./routes/tutorDocuments');
+const bookingRoutes = require('./routes/bookings');
 const adminRoutes = require('./routes/admin');
 
 const app = express();
@@ -53,9 +54,10 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/tutors', tutorSearchRoutes);
-app.use('/api/tutors', tutorAvailabilityRoutes); 
+app.use('/api/tutors', tutorAvailabilityRoutes);
 app.use('/api/tutors', tutorRoutes);
 app.use('/api/tutor-documents', tutorDocumentRoutes);
+app.use('/api/bookings', bookingRoutes);
 app.use('/api/admin', adminRoutes);
 
 // 404 Handler
