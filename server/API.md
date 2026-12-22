@@ -351,7 +351,7 @@ All booking endpoints need `Authorization: Bearer <token>`. A booking object loo
 }
 ```
 
-`tutorId` is the tutor profile id (the same `id` as `GET /tutors`). `status` is `pending`, `accepted` or `declined`.
+`tutorId` is the tutor profile id (the same `id` as `GET /tutors`). `status` is `pending`, `accepted`, `declined`, `cancelled` or `completed`. Only `pending` and `accepted` bookings hold a time slot.
 
 #### `GET /bookings/booked-slots?tutorId=1&date=2026-12-21`
 
@@ -380,22 +380,6 @@ Rules checked by the server:
 
 #### `GET /bookings/me`
 
-Student or tutor. A student gets the bookings they made; a tutor gets the bookings made to them. Sorted by date and time.
-
-**Response 200:** `{ "status": "success", "data": { "bookings": [ ...booking objects ] } }`
-
-#### `PATCH /bookings/:id`
-
-Tutor only, and only for their own bookings. Accepts or declines a pending request. A declined booking frees the slot for other students.
-
-**Body:** `{ "status": "accepted" }` or `{ "status": "declined" }`
-
-**Responses:** 200 `data.booking` · 400 invalid status · 403 not a tutor · 404 booking not found (or belongs to another tutor) · 409 already accepted or declined
-
-`tutorId` is the tutor profile id (the same `id` as `GET /tutors`). `status` is `pending`, `accepted`, `declined`, `cancelled` or `completed`. Only `pending` and `accepted` bookings hold a time slot.
-
-#### `GET /bookings/me`
-
 Student or tutor. A student gets the bookings they made; a tutor gets the bookings made to them.
 
 **Query (optional):** `view=upcoming`, `view=past` or `view=cancelled`. Without `view`, every booking is returned (sorted by date and time).
@@ -409,6 +393,14 @@ Student or tutor. A student gets the bookings they made; a tutor gets the bookin
 **Response 200:** `{ "status": "success", "data": { "bookings": [ ...booking objects ] } }`
 
 **Errors:** 400 invalid `view`
+
+#### `PATCH /bookings/:id`
+
+Tutor only, and only for their own bookings. Accepts or declines a pending request. A declined booking frees the slot for other students.
+
+**Body:** `{ "status": "accepted" }` or `{ "status": "declined" }`
+
+**Responses:** 200 `data.booking` · 400 invalid status · 403 not a tutor · 404 booking not found (or belongs to another tutor) · 409 already accepted or declined
 
 #### `PATCH /bookings/:id/cancel`
 
