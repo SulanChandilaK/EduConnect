@@ -4,7 +4,7 @@ const pool = require('../config/db');
 const REMINDER_HOURS_BEFORE = 24;
 
 // How often the server looks for sessions that need a reminder
-const REMINDER_CHECK_MINUTES = 10;
+const REMINDER_CHECK_MINUTES = 240;
 
 // Every reminder message starts with this, so we can tell if one was already sent
 const REMINDER_PREFIX = 'Reminder:';
