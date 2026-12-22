@@ -27,6 +27,8 @@ const tutorRoutes = require('./routes/tutors');
 const tutorDocumentRoutes = require('./routes/tutorDocuments');
 const bookingRoutes = require('./routes/bookings');
 const adminRoutes = require('./routes/admin');
+const notificationRoutes = require('./routes/notifications');
+const { startReminderTimer } = require('./utils/notifications');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -59,6 +61,7 @@ app.use('/api/tutors', tutorRoutes);
 app.use('/api/tutor-documents', tutorDocumentRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // 404 Handler
 app.use((req, res) => {
@@ -77,4 +80,7 @@ app.use((err, req, res, next) => {
 
 app.listen(PORT, () => {
   console.log(`EduConnect server running on port ${PORT}`);
+
+  // Checks every 10 minutes for sessions that need a 24-hour reminder
+  startReminderTimer();
 });
