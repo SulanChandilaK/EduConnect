@@ -391,3 +391,33 @@ Tutor only, and only for their own bookings. Accepts or declines a pending reque
 **Body:** `{ "status": "accepted" }` or `{ "status": "declined" }`
 
 **Responses:** 200 `data.booking` · 400 invalid status · 403 not a tutor · 404 booking not found (or belongs to another tutor) · 409 already accepted or declined
+
+`tutorId` is the tutor profile id (the same `id` as `GET /tutors`). `status` is `pending`, `accepted`, `declined`, `cancelled` or `completed`. Only `pending` and `accepted` bookings hold a time slot.
+
+#### `GET /bookings/me`
+
+Student or tutor. A student gets the bookings they made; a tutor gets the bookings made to them.
+
+**Query (optional):** `view=upcoming`, `view=past` or `view=cancelled`. Without `view`, every booking is returned (sorted by date and time).
+
+| view | What it returns | Order |
+|---|---|---|
+| `upcoming` | `pending` or `accepted` bookings whose start time is still in the future (Sri Lanka time) | soonest first |
+| `cancelled` | `cancelled` bookings | newest first |
+| `past` | everything else: `completed`, `declined`, and `pending`/`accepted` bookings whose start time has passed | newest first |
+
+**Response 200:** `{ "status": "success", "data": { "bookings": [ ...booking objects ] } }`
+
+**Errors:** 400 invalid `view`
+
+#### `PATCH /bookings/:id/cancel`
+
+Student or tutor of this booking. Cancels a `pending` or `accepted` booking before the session starts (Sri Lanka time). The time slot becomes free again. No body needed.
+
+**Responses:** 200 `data.booking` (status `cancelled`) · 400 invalid id · 403 not a student or tutor · 404 booking not found (or not yours) · 409 already declined/cancelled/completed, or the session has already started
+
+#### `PATCH /bookings/:id/complete`
+
+Tutor only, and only for their own bookings. Marks an `accepted` booking as `completed` once its start time has passed (Sri Lanka time). No body needed. Reviews and payments will use completed bookings later.
+
+**Responses:** 200 `data.booking` (status `completed`) · 400 invalid id · 403 not a tutor · 404 booking not found (or belongs to another tutor) · 409 not accepted, or the session has not started yet
