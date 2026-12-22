@@ -2,6 +2,7 @@ const express = require('express');
 const pool = require('../config/db');
 const { authenticate } = require('../middlewares/auth');
 const { authorize } = require('../middlewares/authorize');
+const { notifyBookingEvent } = require('../utils/notifications');
 
 const router = express.Router();
 
@@ -221,6 +222,9 @@ router.post('/', authorize('student'), async (req, res, next) => {
 
         const booking = await findBookingById(result.insertId);
 
+        // Tell the tutor about the new request
+        await notifyBookingEvent(result.insertId, 'requested', req.user.id);
+
         return res.status(201).json({
             status: 'success',
             message: 'Booking request sent to the tutor.',
@@ -353,6 +357,9 @@ router.patch('/:id/cancel', authorize('student', 'tutor'), async (req, res, next
 
         const booking = await findBookingById(bookingId);
 
+        // Tell the other person (student or tutor) about the cancellation
+        await notifyBookingEvent(bookingId, 'cancelled', req.user.id);
+
         return res.status(200).json({
             status: 'success',
             message: 'Booking cancelled.',
@@ -418,6 +425,9 @@ router.patch('/:id/complete', authorize('tutor'), async (req, res, next) => {
 
         const booking = await findBookingById(bookingId);
 
+        // Tell the student they can now leave a review
+        await notifyBookingEvent(bookingId, 'completed', req.user.id);
+
         return res.status(200).json({
             status: 'success',
             message: 'Session marked as completed.',
@@ -481,6 +491,9 @@ router.patch('/:id', authorize('tutor'), async (req, res, next) => {
         }
 
         const booking = await findBookingById(bookingId);
+
+        // Tell the student the tutor's answer ('accepted' or 'declined')
+        await notifyBookingEvent(bookingId, newStatus, req.user.id);
 
         return res.status(200).json({
             status: 'success',

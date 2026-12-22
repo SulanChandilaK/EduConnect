@@ -413,3 +413,47 @@ Student or tutor of this booking. Cancels a `pending` or `accepted` booking befo
 Tutor only, and only for their own bookings. Marks an `accepted` booking as `completed` once its start time has passed (Sri Lanka time). No body needed. Reviews and payments will use completed bookings later.
 
 **Responses:** 200 `data.booking` (status `completed`) · 400 invalid id · 403 not a tutor · 404 booking not found (or belongs to another tutor) · 409 not accepted, or the session has not started yet
+
+### Notifications
+
+In-app notifications for students and tutors. All endpoints need `Authorization: Bearer <token>`, and each user only sees their own. A notification object looks like this:
+
+```json
+{
+  "id": 7,
+  "bookingId": 3,
+  "message": "Tut One accepted your ICT session on 2027-01-04 at 16:00.",
+  "isRead": false,
+  "createdAt": "2026-12-22T03:00:12.000Z"
+}
+```
+
+The server creates them automatically:
+
+| Event | Who gets it |
+|---|---|
+| New booking request | tutor |
+| Booking accepted or declined | student |
+| Booking cancelled | the other person (student or tutor) |
+| Session completed | student ("You can now leave a review.") |
+| Reminder, 24 hours before an accepted session | student and tutor (one each per booking) |
+
+Reminders are checked every 10 minutes while the server is running.
+
+#### `GET /notifications`
+
+The logged-in user's latest 50 notifications, newest first, plus the number of unread ones.
+
+**Response 200:** `{ "status": "success", "data": { "notifications": [ ...notification objects ], "unreadCount": 2 } }`
+
+#### `PATCH /notifications/:id/read`
+
+Marks one notification as read. No body needed.
+
+**Responses:** 200 `data.notification` · 400 invalid id · 404 not found (or belongs to someone else)
+
+#### `PATCH /notifications/read-all`
+
+Marks all of the user's notifications as read. No body needed.
+
+**Response 200:** `{ "status": "success", "message": "All notifications marked as read.", "data": { "updated": 2 } }`
