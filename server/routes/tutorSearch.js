@@ -15,6 +15,16 @@ const DAYS = [
   'Sunday',
 ];
 
+// In the recommended order, a tutor with no reviews is ranked as if rated 3 out of 5
+const DEFAULT_RATING = 3;
+
+// Average rating (1 decimal) and number of reviews for each reviewed tutor
+const RATING_JOIN = `LEFT JOIN (
+        SELECT tutor_profile_id, ROUND(AVG(rating), 1) AS avg_rating, COUNT(*) AS review_count
+        FROM reviews
+        GROUP BY tutor_profile_id
+      ) rv ON rv.tutor_profile_id = tp.id`;
+
 // GET /api/tutors: search verified tutors (any logged-in user)
 router.get('/', authenticate, async (req, res) => {
   try {
@@ -28,10 +38,11 @@ router.get('/', authenticate, async (req, res) => {
     const level = String(req.query.level || '').trim();
     const day = String(req.query.day || '').trim();
 
-    const parsePrice = (value) =>
+    const parseNumber = (value) =>
       value === undefined || value === '' ? null : Number(value);
-    const minPrice = parsePrice(req.query.minPrice);
-    const maxPrice = parsePrice(req.query.maxPrice);
+    const minPrice = parseNumber(req.query.minPrice);
+    const maxPrice = parseNumber(req.query.maxPrice);
+    const minRating = parseNumber(req.query.minRating);
 
     if (
       (minPrice !== null && (!Number.isFinite(minPrice) || minPrice < 0)) ||
@@ -43,6 +54,13 @@ router.get('/', authenticate, async (req, res) => {
       });
     }
 
+    if (minRating !== null && !(minRating >= 1 && minRating <= 5)) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'minRating must be a number from 1 to 5.',
+      });
+    }
+
     if (day && !DAYS.includes(day)) {
       return res.status(400).json({
         status: 'error',
@@ -51,11 +69,12 @@ router.get('/', authenticate, async (req, res) => {
     }
 
     // 3. Sorting: only these options are allowed (never trust raw input in SQL)
-    // "recommended" is our documented initial ordering (rating comes in PR4):
-    //   1) most open slots (on the chosen day, or in the whole week)
-    //   2) earliest start time on the chosen day (only when a day is chosen)
-    //   3) lower hourly rate
-    let recommended = 'slot_count DESC, ';
+    // "recommended" is our documented ordering:
+    //   1) higher average rating (no reviews counts as DEFAULT_RATING)
+    //   2) most open slots (on the chosen day, or in the whole week)
+    //   3) earliest start time on the chosen day (only when a day is chosen)
+    //   4) lower hourly rate
+    let recommended = `COALESCE(rv.avg_rating, ${DEFAULT_RATING}) DESC, slot_count DESC, `;
     if (day) {
       recommended += 'av.first_slot ASC, ';
     }
@@ -113,10 +132,16 @@ router.get('/', authenticate, async (req, res) => {
       // The tutor must have at least one slot on that day
       where.push('av.slot_count > 0');
     }
+    if (minRating !== null) {
+      // Tutors with no reviews have no average, so this filter leaves them out
+      where.push('rv.avg_rating >= ?');
+      params.push(minRating);
+    }
 
     const fromClause = `FROM tutor_profiles tp
       JOIN users u ON u.id = tp.user_id
       ${slotJoin}
+      ${RATING_JOIN}
       WHERE ${where.join(' AND ')}`;
 
     // The slot params come first because the join appears before the WHERE
@@ -131,7 +156,8 @@ router.get('/', authenticate, async (req, res) => {
     // 7. Fetch just this page of tutors
     const [rows] = await pool.query(
       `SELECT tp.id, u.full_name, tp.headline, tp.bio, tp.hourly_rate,
-              COALESCE(av.slot_count, 0) AS slot_count
+              COALESCE(av.slot_count, 0) AS slot_count,
+              rv.avg_rating, rv.review_count
        ${fromClause}
        ORDER BY ${orderBy}
        LIMIT ? OFFSET ?`,
@@ -170,8 +196,8 @@ router.get('/', authenticate, async (req, res) => {
           subjects: subjectsByTutor[row.id] || [],
           levels: levelsByTutor[row.id] || [],
           availableSlots: Number(row.slot_count), // on the chosen day, or per week
-          rating: 0, // placeholder until reviews (Module 7) exist
-          reviewCount: 0,
+          rating: Number(row.avg_rating || 0), // 0 means no reviews yet
+          reviewCount: Number(row.review_count || 0),
         })),
         pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
       },
@@ -213,9 +239,11 @@ router.get(
   async (req, res) => {
     try {
       const [rows] = await pool.query(
-        `SELECT tp.id, u.full_name, tp.headline, tp.bio, tp.hourly_rate, tp.qualifications
+        `SELECT tp.id, u.full_name, tp.headline, tp.bio, tp.hourly_rate, tp.qualifications,
+                rv.avg_rating, rv.review_count
          FROM tutor_profiles tp
          JOIN users u ON u.id = tp.user_id
+         ${RATING_JOIN}
          WHERE tp.id = ?
            AND tp.verification_status = 'verified'
            AND u.status = 'active'`,
@@ -263,8 +291,8 @@ router.get(
             })),
             photo: null, // no photo column yet
             status: 'verified',
-            rating: 0, // placeholder until reviews exist
-            reviewCount: 0,
+            rating: Number(tutor.avg_rating || 0), // 0 means no reviews yet
+            reviewCount: Number(tutor.review_count || 0),
             availability: {}, // filled in once the availability table exists
           },
         },
@@ -278,5 +306,82 @@ router.get(
     }
   }
 );
+
+// ---- A tutor's reviews ------------------------------------------------------
+
+// GET /api/tutors/:id/reviews: reviews of one verified tutor (any logged-in user)
+router.get('/:id/reviews', authenticate, async (req, res) => {
+  try {
+    const tutorId = Number(req.params.id);
+
+    if (!Number.isInteger(tutorId) || tutorId < 1) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Invalid tutor id.',
+      });
+    }
+
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 50);
+    const offset = (page - 1) * limit;
+
+    // Same rule as the public profile: verified and active tutors only
+    const [tutors] = await pool.query(
+      `SELECT tp.id, rv.avg_rating, rv.review_count
+       FROM tutor_profiles tp
+       JOIN users u ON u.id = tp.user_id
+       ${RATING_JOIN}
+       WHERE tp.id = ?
+         AND tp.verification_status = 'verified'
+         AND u.status = 'active'`,
+      [tutorId]
+    );
+
+    if (tutors.length === 0) {
+      return res.status(404).json({
+        status: 'error',
+        message: 'Tutor not found.',
+      });
+    }
+
+    const total = Number(tutors[0].review_count || 0);
+
+    const [rows] = await pool.query(
+      `SELECT r.id, r.rating, r.comment, r.created_at, b.subject,
+              student.full_name AS student_name
+       FROM reviews r
+       JOIN bookings b ON b.id = r.booking_id
+       JOIN users student ON student.id = r.student_id
+       WHERE r.tutor_profile_id = ?
+       ORDER BY r.created_at DESC, r.id DESC
+       LIMIT ? OFFSET ?`,
+      [tutorId, limit, offset]
+    );
+
+    return res.json({
+      status: 'success',
+      data: {
+        rating: Number(tutors[0].avg_rating || 0), // 0 means no reviews yet
+        reviewCount: total,
+        reviews: rows.map((row) => ({
+          id: row.id,
+          // First name only, because many students are under 18
+          studentName: row.student_name.trim().split(' ')[0],
+          subject: row.subject,
+          rating: row.rating,
+          comment: row.comment || '',
+          createdAt: row.created_at,
+        })),
+        pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+      },
+    });
+  } catch (error) {
+    console.error('Tutor reviews lookup failed:', error);
+    return res.status(500).json({
+      status: 'error',
+      message: 'Unable to load the reviews.',
+    });
+  }
+});
 
 module.exports = router;

@@ -28,6 +28,7 @@ const tutorDocumentRoutes = require('./routes/tutorDocuments');
 const bookingRoutes = require('./routes/bookings');
 const adminRoutes = require('./routes/admin');
 const notificationRoutes = require('./routes/notifications');
+const reviewRoutes = require('./routes/reviews');
 const { startReminderTimer } = require('./utils/notifications');
 
 const app = express();
@@ -62,6 +63,7 @@ app.use('/api/tutor-documents', tutorDocumentRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/reviews', reviewRoutes);
 
 // 404 Handler
 app.use((req, res) => {

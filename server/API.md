@@ -245,15 +245,17 @@ Search verified tutors. Only tutors with an approved profile and an active accou
   - `subject` (string): exact subject, e.g. `ICT`
   - `level` (string): exact academic level, e.g. `GCE A/L`
   - `minPrice`, `maxPrice` (number): hourly rate range
+  - `minRating` (number, 1 to 5): only tutors whose average rating is at least this. Tutors with no reviews are left out.
   - `day` (string): full day name, `Monday` to `Sunday` (case-sensitive, same as the availability API). Only tutors with at least one weekly slot on that day are returned.
   - `sort` (string): `recommended` (default), `newest`, `price_asc`, `price_desc`
   - `page` (number, default 1), `limit` (number, default 12, max 50)
-- **Recommended order (initial ranking, ratings will be added in PR4):**
-  1. Most open slots (on the chosen `day`, or across the whole week if no day is given)
-  2. Earliest start time on the chosen day (only when `day` is given)
-  3. Lower hourly rate
-- **Success Response (200 OK):** `data.tutors` (array with `id`, `fullName`, `headline`, `bio`, `hourlyRate`, `subjects`, `levels`, `availableSlots`, `rating`, `reviewCount`) and `data.pagination` (`page`, `limit`, `total`, `totalPages`). `availableSlots` is the number of weekly slots on the chosen day, or for the whole week if no day is given. It does not subtract bookings; use `GET /bookings/booked-slots` for a real date.
-- **Error Response (400):** invalid `minPrice` or `maxPrice`, or a `day` that is not `Monday` to `Sunday`
+- **Recommended order:**
+  1. Higher average rating (a tutor with no reviews is ranked as if rated 3 out of 5)
+  2. Most open slots (on the chosen `day`, or across the whole week if no day is given)
+  3. Earliest start time on the chosen day (only when `day` is given)
+  4. Lower hourly rate
+- **Success Response (200 OK):** `data.tutors` (array with `id`, `fullName`, `headline`, `bio`, `hourlyRate`, `subjects`, `levels`, `availableSlots`, `rating`, `reviewCount`) and `data.pagination` (`page`, `limit`, `total`, `totalPages`). `availableSlots` is the number of weekly slots on the chosen day, or for the whole week if no day is given. It does not subtract bookings; use `GET /bookings/booked-slots` for a real date. `rating` is the average rating to 1 decimal place. If `reviewCount` is 0, `rating` is 0 and means "no reviews yet".
+- **Error Response (400):** invalid `minPrice`, `maxPrice` or `minRating`, or a `day` that is not `Monday` to `Sunday`
 
 #### `GET /tutors/:id`
 
@@ -294,7 +296,8 @@ Returns the public profile of one verified tutor. Available to any logged-in use
 
 **Notes:**
 - Only verified tutors with an active account are returned.
-- `photo`, `rating`, `reviewCount` and `availability` are placeholders until profile images, reviews and availability are built.
+- `rating` is the average rating to 1 decimal place. If `reviewCount` is 0, `rating` is 0 and means "no reviews yet".
+- `photo` and `availability` are still placeholders.
 - Email, mobile number, user id and documents are never included.
 
 **Errors:**
@@ -347,11 +350,12 @@ All booking endpoints need `Authorization: Bearer <token>`. A booking object loo
   "note": "",
   "hourlyRate": 2500,
   "status": "pending",
+  "canReview": false,
   "createdAt": "2026-12-18T17:53:09.000Z"
 }
 ```
 
-`tutorId` is the tutor profile id (the same `id` as `GET /tutors`). `status` is `pending`, `accepted`, `declined`, `cancelled` or `completed`. Only `pending` and `accepted` bookings hold a time slot.
+`tutorId` is the tutor profile id (the same `id` as `GET /tutors`). `status` is `pending`, `accepted`, `declined`, `cancelled` or `completed`. Only `pending` and `accepted` bookings hold a time slot. `canReview` is `true` when the student can leave a review: the booking is completed, paid and not reviewed yet.
 
 #### `GET /bookings/booked-slots?tutorId=1&date=2026-12-21`
 
@@ -410,7 +414,7 @@ Student or tutor of this booking. Cancels a `pending` or `accepted` booking befo
 
 #### `PATCH /bookings/:id/complete`
 
-Tutor only, and only for their own bookings. Marks an `accepted` booking as `completed` once its start time has passed (Sri Lanka time). No body needed. Reviews and payments will use completed bookings later.
+Tutor only, and only for their own bookings. Marks an `accepted` booking as `completed` once its start time has passed (Sri Lanka time). No body needed. The student can review the session once it is completed and paid.
 
 **Responses:** 200 `data.booking` (status `completed`) · 400 invalid id · 403 not a tutor · 404 booking not found (or belongs to another tutor) · 409 not accepted, or the session has not started yet
 
@@ -435,7 +439,7 @@ The server creates them automatically:
 | New booking request | tutor |
 | Booking accepted or declined | student |
 | Booking cancelled | the other person (student or tutor) |
-| Session completed | student ("You can now leave a review.") |
+| Session completed | student ("You can leave a review after you pay for it.") |
 | Reminder, 24 hours before an accepted session | student and tutor (one each per booking) |
 
 Reminders are checked every 10 minutes while the server is running.
@@ -457,3 +461,60 @@ Marks one notification as read. No body needed.
 Marks all of the user's notifications as read. No body needed.
 
 **Response 200:** `{ "status": "success", "message": "All notifications marked as read.", "data": { "updated": 2 } }`
+
+### Reviews
+
+#### `POST /reviews`
+
+Student only. Reviews one of the student's own bookings. The booking must be `completed` and paid (a `succeeded` payment), and each booking can be reviewed once. Reviews cannot be edited or deleted.
+
+**Body**
+```json
+{ "bookingId": 5, "rating": 5, "comment": "Explained loops very clearly." }
+```
+
+- `rating`: whole number from 1 to 5.
+- `comment`: optional, up to 1000 characters.
+
+**Response 201**
+```json
+{
+  "status": "success",
+  "message": "Thank you for your review.",
+  "data": {
+    "review": { "id": 1, "bookingId": 5, "tutorId": 5, "rating": 5, "comment": "Explained loops very clearly." }
+  }
+}
+```
+
+**Errors:** 400 invalid `bookingId`, `rating` or `comment` · 401 no or invalid token · 403 not a student · 404 booking not found (or belongs to another student) · 409 not completed, not paid, or already reviewed
+
+#### `GET /tutors/:id/reviews`
+
+Any logged-in user. Returns a verified tutor's average rating and reviews, newest first. Only the student's first name is shown.
+
+**Query (optional):** `page` (default 1), `limit` (default 10, max 50)
+
+**Response 200**
+```json
+{
+  "status": "success",
+  "data": {
+    "rating": 5,
+    "reviewCount": 1,
+    "reviews": [
+      {
+        "id": 1,
+        "studentName": "Test",
+        "subject": "ICT",
+        "rating": 5,
+        "comment": "Explained loops very clearly.",
+        "createdAt": "2026-12-23T07:10:00.000Z"
+      }
+    ],
+    "pagination": { "page": 1, "limit": 10, "total": 1, "totalPages": 1 }
+  }
+}
+```
+
+**Errors:** 400 invalid tutor id · 401 no or invalid token · 404 tutor not found, not verified or suspended

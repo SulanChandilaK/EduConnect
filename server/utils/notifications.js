@@ -76,7 +76,7 @@ async function notifyBookingEvent(bookingId, event, actorUserId) {
             await notifyUser(
                 b.student_id,
                 b.id,
-                `Your ${session} with ${b.tutor_name} is completed. You can now leave a review.`
+                `Your ${session} with ${b.tutor_name} is completed. You can leave a review after you pay for it.`
             );
         }
     } catch (error) {
