@@ -28,6 +28,8 @@ const BOOKING_COLUMNS = `
     b.note,
     b.status,
     b.created_at,
+    -- 1 when this booking has a successful payment
+    EXISTS (SELECT 1 FROM payments p WHERE p.booking_id = b.id AND p.status = 'succeeded') AS is_paid,
     -- 1 when the session is completed, paid and not reviewed yet
     (b.status = 'completed'
       AND EXISTS (SELECT 1 FROM payments p WHERE p.booking_id = b.id AND p.status = 'succeeded')
@@ -56,7 +58,8 @@ function toBooking(row) {
         note: row.note || '',
         hourlyRate: Number(row.hourly_rate),
         status: row.status,
-        canReview: row.can_review === 1, // MySQL returns 1 or 0
+        isPaid: row.is_paid === 1, // MySQL returns 1 or 0
+        canReview: row.can_review === 1,
         createdAt: row.created_at,
     };
 }
