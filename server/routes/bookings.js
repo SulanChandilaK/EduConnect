@@ -28,6 +28,11 @@ const BOOKING_COLUMNS = `
     b.note,
     b.status,
     b.created_at,
+    -- 1 when the session is completed, paid and not reviewed yet
+    (b.status = 'completed'
+      AND EXISTS (SELECT 1 FROM payments p WHERE p.booking_id = b.id AND p.status = 'succeeded')
+      AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.booking_id = b.id)
+    ) AS can_review,
     tutor_user.full_name AS tutor_name,
     student.full_name AS student_name`;
 
@@ -51,6 +56,7 @@ function toBooking(row) {
         note: row.note || '',
         hourlyRate: Number(row.hourly_rate),
         status: row.status,
+        canReview: row.can_review === 1, // MySQL returns 1 or 0
         createdAt: row.created_at,
     };
 }
@@ -425,7 +431,7 @@ router.patch('/:id/complete', authorize('tutor'), async (req, res, next) => {
 
         const booking = await findBookingById(bookingId);
 
-        // Tell the student they can now leave a review
+        // Tell the student the session is completed
         await notifyBookingEvent(bookingId, 'completed', req.user.id);
 
         return res.status(200).json({
