@@ -350,12 +350,13 @@ All booking endpoints need `Authorization: Bearer <token>`. A booking object loo
   "note": "",
   "hourlyRate": 2500,
   "status": "pending",
+  "isPaid": false,
   "canReview": false,
   "createdAt": "2026-12-18T17:53:09.000Z"
 }
 ```
 
-`tutorId` is the tutor profile id (the same `id` as `GET /tutors`). `status` is `pending`, `accepted`, `declined`, `cancelled` or `completed`. Only `pending` and `accepted` bookings hold a time slot. `canReview` is `true` when the student can leave a review: the booking is completed, paid and not reviewed yet.
+`tutorId` is the tutor profile id (the same `id` as `GET /tutors`). `status` is `pending`, `accepted`, `declined`, `cancelled` or `completed`. Only `pending` and `accepted` bookings hold a time slot. `isPaid` is `true` once the session has a successful payment. Show the Pay button to the student when `status` is `completed` and `isPaid` is `false`. `canReview` is `true` when the student can leave a review: the booking is completed, paid and not reviewed yet.
 
 #### `GET /bookings/booked-slots?tutorId=1&date=2026-12-21`
 
@@ -440,6 +441,7 @@ The server creates them automatically:
 | Booking accepted or declined | student |
 | Booking cancelled | the other person (student or tutor) |
 | Session completed | student ("You can leave a review after you pay for it.") |
+| Payment successful | student and tutor |
 | Reminder, 24 hours before an accepted session | student and tutor (one each per booking) |
 
 Reminders are checked every 10 minutes while the server is running.
@@ -518,3 +520,54 @@ Any logged-in user. Returns a verified tutor's average rating and reviews, newes
 ```
 
 **Errors:** 400 invalid tutor id · 401 no or invalid token · 404 tutor not found, not verified or suspended
+
+### Payments
+
+Payments use the **PayHere sandbox**, so no real money moves. A student pays after the session is `completed`. The price is the booking's `hourlyRate` for one hour, in LKR.
+
+#### `POST /payments/checkout`
+
+Student only, for their own completed and unpaid booking. Prepares a signed payment request.
+
+**Body:** `{ "bookingId": 5 }`
+
+**Response 200**
+```json
+{
+  "status": "success",
+  "data": {
+    "paymentId": 12,
+    "checkoutUrl": "https://sandbox.payhere.lk/pay/checkout",
+    "fields": {
+      "merchant_id": "1200000",
+      "return_url": "http://localhost:5173/student",
+      "cancel_url": "http://localhost:5173/student",
+      "notify_url": "https://example.trycloudflare.com/api/payments/notify",
+      "order_id": "EDU-12",
+      "items": "ICT tutoring session",
+      "currency": "LKR",
+      "amount": "2000.00",
+      "first_name": "Test",
+      "last_name": "Student",
+      "email": "test.student@example.com",
+      "phone": "0771234567",
+      "address": "Not provided",
+      "city": "Not provided",
+      "country": "Sri Lanka",
+      "hash": "E5616E22ED05D3AFFF53BE24A6EB37CB"
+    }
+  }
+}
+```
+
+**Frontend:** create an HTML form with `method="POST"` and `action` set to `checkoutUrl`, add one hidden input for each item in `fields`, and submit it. Do not change any value, or PayHere rejects the hash. PayHere sends the student back to `return_url` **without** saying if the payment worked, so load `GET /bookings/me` again and check `isPaid`.
+
+If a payment fails or is cancelled, call this endpoint again to retry.
+
+**Errors:** 400 invalid `bookingId`, or no mobile number on the profile · 401 no or invalid token · 403 not a student · 404 booking not found (or belongs to another student) · 409 not completed, or already paid · 503 PayHere is not set up on the server
+
+#### `POST /payments/notify`
+
+Called by PayHere only, not by the frontend. PayHere sends the payment result here as form data. The server checks the `md5sig` signature, the amount and the currency, then saves the payment as `succeeded` with the commission and the tutor's earning. Repeated messages change nothing.
+
+**Responses:** 200 received · 400 wrong signature or amount · 404 payment not found

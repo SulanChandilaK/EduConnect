@@ -50,7 +50,7 @@ async function getBookingDetails(bookingId) {
 }
 
 // Creates the right notification for a booking event.
-// event: 'requested', 'accepted', 'declined', 'cancelled' or 'completed'
+// event: 'requested', 'accepted', 'declined', 'cancelled', 'completed' or 'paid'
 // actorUserId: the user who did the action (needed for 'cancelled')
 async function notifyBookingEvent(bookingId, event, actorUserId) {
     try {
@@ -78,6 +78,9 @@ async function notifyBookingEvent(bookingId, event, actorUserId) {
                 b.id,
                 `Your ${session} with ${b.tutor_name} is completed. You can leave a review after you pay for it.`
             );
+        } else if (event === 'paid') {
+            await notifyUser(b.student_id, b.id, `Your payment for the ${session} was successful. You can now leave a review.`);
+            await notifyUser(b.tutor_user_id, b.id, `${b.student_name} paid for the ${session}.`);
         }
     } catch (error) {
         console.error('Could not create booking notification:', error.message);
