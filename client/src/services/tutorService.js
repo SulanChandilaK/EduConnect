@@ -15,7 +15,7 @@ import { MOCK_TUTORS } from "../mocks/tutors";
  *   PATCH /bookings/:id             -> { status: "accepted" | "declined" }
  *   GET   /bookings/booked-slots?tutorId=&date=   -> ["16:00", ...]
  */
-export const USE_MOCK = true;
+export const USE_MOCK = false;
 
 const PROFILES_KEY = "mock_tutor_profiles";
 const BOOKINGS_KEY = "mock_bookings";
@@ -162,6 +162,8 @@ export async function saveMyAvailability(user, availability, profile) {
 
 /* ---------------- Bookings ---------------- */
 
+/* ---------------- Bookings ---------------- */
+
 export async function getBookedSlots(tutorId, date) {
   if (!USE_MOCK) {
     const res = await apiFetch(`/bookings/booked-slots?tutorId=${tutorId}&date=${date}`);
@@ -193,7 +195,6 @@ export async function createBooking(user, { tutor, subject, date, time, note }) 
   await delay();
   const bookings = read(BOOKINGS_KEY, []);
 
-  // double-booking check (FR18)
   const taken = bookings.some(
     (b) =>
       b.tutorId === tutor.id &&
@@ -215,14 +216,18 @@ export async function createBooking(user, { tutor, subject, date, time, note }) 
     note: note || "",
     hourlyRate: tutor.hourlyRate,
     status: "pending",
+    canReview: false,
     createdAt: new Date().toISOString(),
   };
   write(BOOKINGS_KEY, [booking, ...bookings]);
   return booking;
 }
 
-export async function getMyBookings(user) {
-  if (!USE_MOCK) return unwrap(await apiFetch("/bookings/me"), "bookings");
+export async function getMyBookings(user, view = "") {
+  if (!USE_MOCK) {
+    const query = view ? `?view=${encodeURIComponent(view)}` : "";
+    return unwrap(await apiFetch(`/bookings/me${query}`), "bookings");
+  }
 
   await delay(150);
   const bookings = read(BOOKINGS_KEY, []);
@@ -245,4 +250,24 @@ export async function updateBookingStatus(id, status) {
   );
   write(BOOKINGS_KEY, bookings);
   return bookings.find((b) => b.id === id);
+}
+
+export async function cancelBooking(id) {
+  if (!USE_MOCK) {
+    return unwrap(
+      await apiFetch(`/bookings/${id}/cancel`, { method: "PATCH" }),
+      "booking",
+    );
+  }
+  return updateBookingStatus(id, "cancelled");
+}
+
+export async function completeBooking(id) {
+  if (!USE_MOCK) {
+    return unwrap(
+      await apiFetch(`/bookings/${id}/complete`, { method: "PATCH" }),
+      "booking",
+    );
+  }
+  return updateBookingStatus(id, "completed");
 }

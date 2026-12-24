@@ -1,6 +1,7 @@
 import { Link, NavLink } from "react-router";
 import { useAuth } from "../../context/AuthContext";
 import ProfileMenu from "../ui/ProfileMenu";
+import NotificationBell from "../ui/NotificationBell";
 import { focusRing } from "../ui/styles";
 
 const NAV_BY_ROLE = {
@@ -61,8 +62,11 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
             </nav>
           </div>
 
-          {/* Identical Card-Style Profile Dropdown */}
-          <ProfileMenu />
+          {/* Right Actions: Notifications & Profile Menu */}
+          <div className="flex items-center gap-3">
+            <NotificationBell />
+            <ProfileMenu />
+          </div>
         </div>
 
         {/* Mobile sub-navigation bar for dashboard routes */}

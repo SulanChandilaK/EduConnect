@@ -19,15 +19,25 @@ const EMPTY_FILTERS = {
   subject: "",
   level: "",
   maxPrice: "",
+  minRating: "",
   day: "",
+  sort: "recommended",
 };
 
 const FILTER_LABELS = {
   subject: "Subject",
   level: "Level",
   maxPrice: "Max LKR",
+  minRating: "Min Rating",
   day: "Day",
 };
+
+const SORT_OPTIONS = [
+  { value: "recommended", label: "Recommended (rating & slots)" },
+  { value: "price_asc", label: "Price: Low to High" },
+  { value: "price_desc", label: "Price: High to Low" },
+  { value: "newest", label: "Newest tutors" },
+];
 
 function TutorCard({ tutor }) {
   const [imgError, setImgError] = useState(false);
@@ -37,7 +47,6 @@ function TutorCard({ tutor }) {
 
   return (
     <article className={`${interactiveCardClass} flex flex-col overflow-hidden p-0`}>
-      {/* Brand Blue Studio Portrait Header */}
       <div className="relative h-36 w-full overflow-hidden bg-linear-to-br from-blue-600 via-blue-700 to-blue-900">
         <div
           aria-hidden="true"
@@ -84,7 +93,7 @@ function TutorCard({ tutor }) {
           {tutor.headline}
         </p>
 
-        <div className="mt-3 flex flex-wrap gap-1.5">
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
           {tutor.levels.map((lvl) => (
             <span
               key={lvl}
@@ -93,13 +102,35 @@ function TutorCard({ tutor }) {
               {lvl}
             </span>
           ))}
+          {typeof tutor.availableSlots === "number" && (
+            <span className="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">
+              {tutor.availableSlots} open{" "}
+              {tutor.availableSlots === 1 ? "slot" : "slots"}
+            </span>
+          )}
         </div>
 
         <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
-          <p className="text-sm font-extrabold text-slate-900">
-            {formatLKR(tutor.hourlyRate)}{" "}
-            <span className="text-xs font-normal text-slate-500">/ hr</span>
-          </p>
+          <div>
+            <p className="text-xs font-semibold text-slate-700">
+              {tutor.reviewCount > 0 ? (
+                <>
+                  <span className="text-amber-500">★</span>{" "}
+                  {Number(tutor.rating).toFixed(1)}
+                  <span className="font-normal text-slate-500">
+                    {" "}
+                    ({tutor.reviewCount})
+                  </span>
+                </>
+              ) : (
+                <span className="text-slate-500">New tutor (no reviews yet)</span>
+              )}
+            </p>
+            <p className="mt-0.5 text-sm font-extrabold text-slate-900">
+              {formatLKR(tutor.hourlyRate)}{" "}
+              <span className="text-xs font-normal text-slate-500">/ hr</span>
+            </p>
+          </div>
 
           <Link to={`/student/tutors/${tutor.id}`} className={primaryBtn}>
             View profile
@@ -140,16 +171,18 @@ export default function FindTutors() {
     return (event) => setFilters({ ...filters, [field]: event.target.value });
   }
 
-  const activeFilters = Object.entries(filters).filter(([, val]) => Boolean(val));
+  const activeFilters = Object.entries(filters).filter(
+    ([key, val]) => key !== "sort" && Boolean(val)
+  );
 
   return (
     <DashboardLayout
       title="Find a tutor"
-      subtitle="Search verified Sri Lankan tutors by subject, level, price and availability."
+      subtitle="Search verified Sri Lankan tutors by subject, level, price, rating and availability."
     >
       <form
         onSubmit={(e) => e.preventDefault()}
-        className={`${cardClass} grid gap-4 sm:grid-cols-2 lg:grid-cols-4`}
+        className={`${cardClass} grid gap-4 sm:grid-cols-2 lg:grid-cols-6`}
       >
         <div>
           <label htmlFor="subject" className={labelClass}>Subject</label>
@@ -186,6 +219,16 @@ export default function FindTutors() {
         </div>
 
         <div>
+          <label htmlFor="minRating" className={labelClass}>Min rating</label>
+          <select id="minRating" value={filters.minRating} onChange={update("minRating")} className={inputClass}>
+            <option value="">Any rating</option>
+            <option value="4.5">4.5★ &amp; up</option>
+            <option value="4">4.0★ &amp; up</option>
+            <option value="3">3.0★ &amp; up</option>
+          </select>
+        </div>
+
+        <div>
           <label htmlFor="day" className={labelClass}>Available on</label>
           <select id="day" value={filters.day} onChange={update("day")} className={inputClass}>
             <option value="">Any day</option>
@@ -194,9 +237,17 @@ export default function FindTutors() {
             ))}
           </select>
         </div>
+
+        <div>
+          <label htmlFor="sort" className={labelClass}>Sort by</label>
+          <select id="sort" value={filters.sort} onChange={update("sort")} className={inputClass}>
+            {SORT_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
+          </select>
+        </div>
       </form>
 
-      {/* Active filter chips & result count */}
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-sm font-medium text-slate-600" aria-live="polite">
@@ -213,7 +264,8 @@ export default function FindTutors() {
               className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 ring-1 ring-blue-200 transition hover:bg-blue-100"
             >
               <span>
-                {FILTER_LABELS[key]}: {key === "maxPrice" ? `LKR ${val}` : val}
+                {FILTER_LABELS[key]}:{" "}
+                {key === "maxPrice" ? `LKR ${val}` : key === "minRating" ? `${val}★+` : val}
               </span>
               <span aria-hidden="true">×</span>
             </button>
