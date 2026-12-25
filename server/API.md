@@ -1,273 +1,209 @@
-# EduConnect API Documentation
-
+EduConnect API Documentation
 A simple API reference for frontend developers connecting to the EduConnect backend.
 
----
-
-## 1. General Info
-
-- **Base URL:** `http://localhost:5000/api`
-- **Default Headers:**
-  ```http
-  Content-Type: application/json
-  Accept: application/json
-  ```
-- **Authorization Header (for protected routes):**
-  ```http
-  Authorization: Bearer <JWT_TOKEN>
-  ```
-
----
-
-## 2. Standard Response Formats
-
-### Success Response
-```json
+1. General Info
+Base URL: http://localhost:5000/api
+Default Headers:
+Content-Type: application/json
+Accept: application/json
+Authorization Header (for protected routes):
+Authorization: Bearer <JWT_TOKEN>
+2. Standard Response Formats
+Success Response
 {
   "status": "success",
   "data": {}
 }
-```
-
-### Error Response
-```json
+Error Response
 {
   "status": "error",
   "message": "Detailed error message here"
 }
-```
-
----
-
-## 3. Active Endpoints
-
-### Health Check
-
-#### `GET /health`
+3. Active Endpoints
+Health Check
+GET /health
 Check if the backend server is running and reachable.
 
-- **Authentication:** None (Public)
-- **Request Body:** None
-- **Response (200 OK):**
-  ```json
-  {
-    "status": "ok",
-    "message": "EduConnect Backend API is running",
-    "timestamp": "2026-11-08T04:00:00.000Z"
-  }
-  ```
-
----
-
-### Authentication & Session
-
-#### `POST /auth/register`
+Authentication: None (Public)
+Request Body: None
+Response (200 OK):
+{
+  "status": "ok",
+  "message": "EduConnect Backend API is running",
+  "timestamp": "2026-11-08T04:00:00.000Z"
+}
+Authentication & Session
+POST /auth/register
 Register a new user account in the database.
 
-- **Authentication:** None (Public)
-- **Request Body Parameters:**
-  - `name` or `fullName` (string, required): Full name of the user
-  - `email` (string, required): Valid email address
-  - `password` (string, required): Minimum 8 characters
-  - `role` (string, optional): `'student'`, `'tutor'`, or `'admin'`. Defaults to `'student'`
-  - `mobile` or `phone` (string, required): Valid mobile phone number with 9 to 15 digits (e.g. `'+94 77 123 4567'` or `'0771234567'`)
-  - `academicLevel` (string, optional): Academic level for students (e.g. `'GCE O/L'`, `'GCE A/L'`, `'Other'`)
+Authentication: None (Public)
 
-- **Example Request Body:**
-  ```json
-  {
-    "fullName": "Kasun Perera",
-    "email": "kasun@example.com",
-    "password": "Password123",
-    "role": "student",
-    "mobile": "+94 77 123 4567",
-    "academicLevel": "GCE A/L"
-  }
-  ```
+Request Body Parameters:
 
-- **Success Response (201 Created):**
-  ```json
-  {
-    "status": "success",
-    "message": "User registered successfully",
-    "data": {
-      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-      "user": {
-        "id": 1,
-        "fullName": "Kasun Perera",
-        "email": "kasun@example.com",
-        "role": "student",
-        "mobile": "+94 77 123 4567",
-        "academicLevel": "GCE A/L",
-        "status": "active"
-      }
+name or fullName (string, required): Full name of the user
+email (string, required): Valid email address
+password (string, required): Minimum 8 characters
+role (string, optional): 'student', 'tutor', or 'admin'. Defaults to 'student'
+mobile or phone (string, required): Valid mobile phone number with 9 to 15 digits (e.g. '+94 77 123 4567' or '0771234567')
+academicLevel (string, optional): Academic level for students (e.g. 'GCE O/L', 'GCE A/L', 'Other')
+Example Request Body:
+
+{
+  "fullName": "Kasun Perera",
+  "email": "kasun@example.com",
+  "password": "Password123",
+  "role": "student",
+  "mobile": "+94 77 123 4567",
+  "academicLevel": "GCE A/L"
+}
+Success Response (201 Created):
+
+{
+  "status": "success",
+  "message": "User registered successfully",
+  "data": {
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "user": {
+      "id": 1,
+      "fullName": "Kasun Perera",
+      "email": "kasun@example.com",
+      "role": "student",
+      "mobile": "+94 77 123 4567",
+      "academicLevel": "GCE A/L",
+      "status": "active"
     }
   }
-  ```
-
----
-
-#### `POST /auth/login`
+}
+POST /auth/login
 Authenticate user credentials and receive a JWT session token.
 
-- **Authentication:** None (Public)
-- **Request Body Parameters:**
-  - `email` (string, required): Registered user email
-  - `password` (string, required): User password
-  - `role` (string, optional): `'student'`, `'tutor'`, or `'admin'`. Verifies account matches the selected role.
+Authentication: None (Public)
 
-- **Example Request Body:**
-  ```json
-  {
-    "email": "kasun@example.com",
-    "password": "Password123",
-    "role": "student"
-  }
-  ```
+Request Body Parameters:
 
-- **Success Response (200 OK):**
-  ```json
-  {
-    "status": "success",
-    "message": "Login successful",
-    "data": {
-      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-      "user": {
-        "id": 1,
-        "fullName": "Kasun Perera",
-        "email": "kasun@example.com",
-        "role": "student",
-        "mobile": "+94 77 123 4567",
-        "academicLevel": "GCE A/L",
-        "status": "active",
-        "tutorProfile": null
-      }
+email (string, required): Registered user email
+password (string, required): User password
+role (string, optional): 'student', 'tutor', or 'admin'. Verifies account matches the selected role.
+Example Request Body:
+
+{
+  "email": "kasun@example.com",
+  "password": "Password123",
+  "role": "student"
+}
+Success Response (200 OK):
+
+{
+  "status": "success",
+  "message": "Login successful",
+  "data": {
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "user": {
+      "id": 1,
+      "fullName": "Kasun Perera",
+      "email": "kasun@example.com",
+      "role": "student",
+      "mobile": "+94 77 123 4567",
+      "academicLevel": "GCE A/L",
+      "status": "active",
+      "tutorProfile": null
     }
   }
-  ```
+}
+Error Responses:
 
-- **Error Responses:**
-  - Missing field (400 Bad Request):
-    ```json
-    {
-      "status": "error",
-      "message": "Email and password are required"
-    }
-    ```
-  - Invalid credentials or role mismatch (401 Unauthorized):
-    ```json
-    {
-      "status": "error",
-      "message": "Invalid email or password"
-    }
-    ```
-
----
-
-#### `GET /auth/me`
+Missing field (400 Bad Request):
+{
+  "status": "error",
+  "message": "Email and password are required"
+}
+Invalid credentials or role mismatch (401 Unauthorized):
+{
+  "status": "error",
+  "message": "Invalid email or password"
+}
+GET /auth/me
 Retrieve profile of the currently authenticated user session.
 
-- **Authentication:** Required (Bearer Token)
-- **Request Header:**
-  ```http
-  Authorization: Bearer <JWT_TOKEN>
-  ```
-- **Success Response (200 OK):**
-  ```json
-  {
-    "status": "success",
-    "data": {
-      "user": {
-        "id": 1,
-        "fullName": "Kasun Perera",
-        "email": "kasun@example.com",
-        "role": "student",
-        "mobile": "+94 77 123 4567",
-        "academicLevel": "GCE A/L",
-        "status": "active",
-        "createdAt": "2026-11-08T05:30:00.000Z",
-        "tutorProfile": null
-      }
+Authentication: Required (Bearer Token)
+Request Header:
+Authorization: Bearer <JWT_TOKEN>
+Success Response (200 OK):
+{
+  "status": "success",
+  "data": {
+    "user": {
+      "id": 1,
+      "fullName": "Kasun Perera",
+      "email": "kasun@example.com",
+      "role": "student",
+      "mobile": "+94 77 123 4567",
+      "academicLevel": "GCE A/L",
+      "status": "active",
+      "createdAt": "2026-11-08T05:30:00.000Z",
+      "tutorProfile": null
     }
   }
-  ```
-- **Error Response (401 Unauthorized):**
-  - Missing token:
-    ```json
-    {
-      "status": "error",
-      "message": "Authentication token is missing"
-    }
-    ```
-  - Revoked or expired token:
-    ```json
-    {
-      "status": "error",
-      "message": "Token has been revoked. Please log in again."
-    }
-    ```
-
----
-
-#### `POST /auth/logout`
+}
+Error Response (401 Unauthorized):
+Missing token:
+{
+  "status": "error",
+  "message": "Authentication token is missing"
+}
+Revoked or expired token:
+{
+  "status": "error",
+  "message": "Token has been revoked. Please log in again."
+}
+POST /auth/logout
 Revoke active session token on the server and add it to the database blacklist.
 
-- **Authentication:** Optional Header (`Authorization: Bearer <JWT_TOKEN>`) or Body (`{"token": "..."}`)
-- **Success Response (200 OK):**
-  ```json
-  {
-    "status": "success",
-    "message": "Logout successful"
-  }
-  ```
-
----
-
-## 4. Postman Collection
-
-The Postman collection for this API is located at:
-`server/postman/EduConnect.postman_collection.json`
+Authentication: Optional Header (Authorization: Bearer <JWT_TOKEN>) or Body ({"token": "..."})
+Success Response (200 OK):
+{
+  "status": "success",
+  "message": "Logout successful"
+}
+4. Postman Collection
+The Postman collection for this API is located at: server/postman/EduConnect.postman_collection.json
 
 To import into Postman:
-1. Open Postman.
-2. Click **Import**.
-3. Select `server/postman/EduConnect.postman_collection.json`.
-4. The collection variable `baseUrl` is set to `http://localhost:5000/api`.
-5. The `token` collection variable can be set to test protected requests like `GET /auth/me`.
 
-### Tutors
-
-#### `GET /tutors`
+Open Postman.
+Click Import.
+Select server/postman/EduConnect.postman_collection.json.
+The collection variable baseUrl is set to http://localhost:5000/api.
+The token collection variable can be set to test protected requests like GET /auth/me.
+Tutors
+GET /tutors
 Search verified tutors. Only tutors with an approved profile and an active account are returned.
 
-- **Authentication:** Required (Bearer Token, any role)
-- **Query Parameters (all optional):**
-  - `subject` (string): exact subject, e.g. `ICT`
-  - `level` (string): exact academic level, e.g. `GCE A/L`
-  - `minPrice`, `maxPrice` (number): hourly rate range
-  - `minRating` (number, 1 to 5): only tutors whose average rating is at least this. Tutors with no reviews are left out.
-  - `day` (string): full day name, `Monday` to `Sunday` (case-sensitive, same as the availability API). Only tutors with at least one weekly slot on that day are returned.
-  - `sort` (string): `recommended` (default), `newest`, `price_asc`, `price_desc`
-  - `page` (number, default 1), `limit` (number, default 12, max 50)
-- **Recommended order:**
-  1. Higher average rating (a tutor with no reviews is ranked as if rated 3 out of 5)
-  2. Most open slots (on the chosen `day`, or across the whole week if no day is given)
-  3. Earliest start time on the chosen day (only when `day` is given)
-  4. Lower hourly rate
-- **Success Response (200 OK):** `data.tutors` (array with `id`, `fullName`, `headline`, `bio`, `hourlyRate`, `subjects`, `levels`, `availableSlots`, `rating`, `reviewCount`) and `data.pagination` (`page`, `limit`, `total`, `totalPages`). `availableSlots` is the number of weekly slots on the chosen day, or for the whole week if no day is given. It does not subtract bookings; use `GET /bookings/booked-slots` for a real date. `rating` is the average rating to 1 decimal place. If `reviewCount` is 0, `rating` is 0 and means "no reviews yet".
-- **Error Response (400):** invalid `minPrice`, `maxPrice` or `minRating`, or a `day` that is not `Monday` to `Sunday`
-
-#### `GET /tutors/:id`
-
+Authentication: Required (Bearer Token, any role)
+Query Parameters (all optional):
+subject (string): exact subject, e.g. ICT
+level (string): exact academic level, e.g. GCE A/L
+minPrice, maxPrice (number): hourly rate range
+minRating (number, 1 to 5): only tutors whose average rating is at least this. Tutors with no reviews are left out.
+day (string): full day name, Monday to Sunday (case-sensitive, same as the availability API). Only tutors with at least one weekly slot on that day are returned.
+sort (string): recommended (default), newest, price_asc, price_desc
+page (number, default 1), limit (number, default 12, max 50)
+Recommended order:
+Higher average rating (a tutor with no reviews is ranked as if rated 3 out of 5)
+Most open slots (on the chosen day, or across the whole week if no day is given)
+Earliest start time on the chosen day (only when day is given)
+Lower hourly rate
+Success Response (200 OK): data.tutors (array with id, fullName, headline, bio, hourlyRate, subjects, levels, availableSlots, rating, reviewCount) and data.pagination (page, limit, total, totalPages). availableSlots is the number of weekly slots on the chosen day, or for the whole week if no day is given. It does not subtract bookings; use GET /bookings/booked-slots for a real date. rating is the average rating to 1 decimal place. If reviewCount is 0, rating is 0 and means "no reviews yet".
+Error Response (400): invalid minPrice, maxPrice or minRating, or a day that is not Monday to Sunday
+GET /tutors/:id
 Returns the public profile of one verified tutor. Available to any logged-in user (student, tutor or admin).
 
-**Headers:** `Authorization: Bearer <token>`
+Headers: Authorization: Bearer <token>
 
-**Path parameter:** `id` is the tutor profile id, the same `id` returned by `GET /tutors`. It must be a number.
+Path parameter: id is the tutor profile id, the same id returned by GET /tutors. It must be a number.
 
-**Success response (200):**
+Success response (200):
 
-```json
 {
   "status": "success",
   "data": {
@@ -292,52 +228,39 @@ Returns the public profile of one verified tutor. Available to any logged-in use
     }
   }
 }
-```
+Notes:
 
-**Notes:**
-- Only verified tutors with an active account are returned.
-- `rating` is the average rating to 1 decimal place. If `reviewCount` is 0, `rating` is 0 and means "no reviews yet".
-- `photo` and `availability` are still placeholders.
-- Email, mobile number, user id and documents are never included.
+Only verified tutors with an active account are returned.
+rating is the average rating to 1 decimal place. If reviewCount is 0, rating is 0 and means "no reviews yet".
+photo and availability are still placeholders.
+Email, mobile number, user id and documents are never included.
+Errors:
 
-**Errors:**
+Status	When
+401	Token missing, invalid or expired
+404	Tutor does not exist, is not verified, or the account is suspended (same message for all three)
+A non-numeric id such as /tutors/me is not handled by this endpoint. GET /tutors/me remains the tutor-only "my profile" endpoint.
 
-| Status | When |
-|---|---|
-| 401 | Token missing, invalid or expired |
-| 404 | Tutor does not exist, is not verified, or the account is suspended (same message for all three) |
-
-A non-numeric id such as `/tutors/me` is not handled by this endpoint. `GET /tutors/me` remains the tutor-only "my profile" endpoint.
-
-#### `GET /tutors/me/availability`
-
+GET /tutors/me/availability
 Tutor only. Returns the logged-in tutor's weekly one-hour slots. Days with no slots are left out.
 
-**Response 200**
-```json
+Response 200
+
 { "status": "success", "data": { "availability": { "Monday": ["16:00", "17:00"], "Saturday": ["09:00"] } } }
-```
+PUT /tutors/me/availability
+Tutor only. Replaces the whole week. Saving does not change the tutor's verification status.
 
-#### `PUT /tutors/me/availability`
+Body
 
-Tutor only. Replaces the whole week. Saving does **not** change the tutor's verification status.
-
-**Body**
-```json
 { "availability": { "Monday": ["16:00", "17:00"], "Saturday": ["09:00"] } }
-```
+Days: full names, Monday to Sunday.
+Times: one-hour slots on the hour, "HH:00" (for example "08:00", "16:00"). Duplicates are ignored.
+Send { "availability": {} } to clear the week.
+Responses: 200 saved (returns the saved week) · 400 bad day, time or shape · 401 no or invalid token · 403 not a tutor · 404 tutor profile missing
 
-- Days: full names, `Monday` to `Sunday`.
-- Times: one-hour slots on the hour, `"HH:00"` (for example `"08:00"`, `"16:00"`). Duplicates are ignored.
-- Send `{ "availability": {} }` to clear the week.
+Bookings
+All booking endpoints need Authorization: Bearer <token>. A booking object looks like this:
 
-**Responses:** 200 saved (returns the saved week) · 400 bad day, time or shape · 401 no or invalid token · 403 not a tutor · 404 tutor profile missing
-
-### Bookings
-
-All booking endpoints need `Authorization: Bearer <token>`. A booking object looks like this:
-
-```json
 {
   "id": 3,
   "tutorId": 1,
@@ -347,6 +270,7 @@ All booking endpoints need `Authorization: Bearer <token>`. A booking object loo
   "subject": "ICT",
   "date": "2026-12-21",
   "time": "16:00",
+  "rescheduleRequest": null,
   "note": "",
   "hourlyRate": 2500,
   "status": "pending",
@@ -354,76 +278,85 @@ All booking endpoints need `Authorization: Bearer <token>`. A booking object loo
   "canReview": false,
   "createdAt": "2026-12-18T17:53:09.000Z"
 }
-```
+tutorId is the tutor profile id (the same id as GET /tutors). status is pending, accepted, declined, cancelled or completed. Only pending and accepted bookings hold a time slot. isPaid is true once the session has a successful payment. Show the Pay button to the student when status is completed and isPaid is false. canReview is true when the student can leave a review: the booking is completed, paid and not reviewed yet. rescheduleRequest is null, or { "date": "2026-12-28", "time": "17:00" } while the student's new time is waiting for the tutor's answer. date and time keep the original time until the tutor accepts.
 
-`tutorId` is the tutor profile id (the same `id` as `GET /tutors`). `status` is `pending`, `accepted`, `declined`, `cancelled` or `completed`. Only `pending` and `accepted` bookings hold a time slot. `isPaid` is `true` once the session has a successful payment. Show the Pay button to the student when `status` is `completed` and `isPaid` is `false`. `canReview` is `true` when the student can leave a review: the booking is completed, paid and not reviewed yet.
-
-#### `GET /bookings/booked-slots?tutorId=1&date=2026-12-21`
-
+GET /bookings/booked-slots?tutorId=1&date=2026-12-21
 Any logged-in user. Returns the times already taken (pending or accepted) for that tutor on that date.
 
-**Response 200:** `{ "status": "success", "data": { "slots": ["16:00"] } }`
+Response 200: { "status": "success", "data": { "slots": ["16:00"] } }
 
-**Errors:** 400 missing or invalid `tutorId` / `date`
+Errors: 400 missing or invalid tutorId / date
 
-#### `POST /bookings`
+POST /bookings
+Student only. Sends a booking request. It starts as pending.
 
-Student only. Sends a booking request. It starts as `pending`.
+Body
 
-**Body**
-```json
 { "tutorId": 1, "subject": "ICT", "date": "2026-12-21", "time": "16:00", "note": "Optional message" }
-```
-
 Rules checked by the server:
-- The tutor must be verified and active (otherwise 404).
-- The tutor must teach the subject, and the date's weekday and time must be in the tutor's weekly availability (otherwise 400).
-- The date and time must be in the future, in Sri Lanka time (otherwise 400).
-- Only one pending or accepted booking can exist per tutor, date and time. This is enforced by the database, so two students sending the same slot at the same moment cannot both succeed (the second gets 409).
 
-**Responses:** 201 `data.booking` · 400 invalid input or rule broken · 403 not a student · 404 tutor not found · 409 slot just taken
+The tutor must be verified and active (otherwise 404).
+The tutor must teach the subject, and the date's weekday and time must be in the tutor's weekly availability (otherwise 400).
+The date and time must be in the future, in Sri Lanka time (otherwise 400).
+Only one pending or accepted booking can exist per tutor, date and time. This is enforced by the database, so two students sending the same slot at the same moment cannot both succeed (the second gets 409).
+Responses: 201 data.booking · 400 invalid input or rule broken · 403 not a student · 404 tutor not found · 409 slot just taken
 
-#### `GET /bookings/me`
-
+GET /bookings/me
 Student or tutor. A student gets the bookings they made; a tutor gets the bookings made to them.
 
-**Query (optional):** `view=upcoming`, `view=past` or `view=cancelled`. Without `view`, every booking is returned (sorted by date and time).
+Query (optional): view=upcoming, view=past, view=cancelled or view=rescheduled. Without view, every booking is returned (sorted by date and time).
 
-| view | What it returns | Order |
-|---|---|---|
-| `upcoming` | `pending` or `accepted` bookings whose start time is still in the future (Sri Lanka time) | soonest first |
-| `cancelled` | `cancelled` bookings | newest first |
-| `past` | everything else: `completed`, `declined`, and `pending`/`accepted` bookings whose start time has passed | newest first |
+view	What it returns	Order
+upcoming	pending or accepted bookings whose start time is still in the future (Sri Lanka time)	soonest first
+cancelled	cancelled bookings	newest first
+rescheduled	accepted future bookings with a reschedule request waiting for the tutor's answer (they are in upcoming too). Once answered, they are only in upcoming	soonest first
+past	everything else: completed, declined, and pending/accepted bookings whose start time has passed	newest first
+Response 200: { "status": "success", "data": { "bookings": [ ...booking objects ] } }
 
-**Response 200:** `{ "status": "success", "data": { "bookings": [ ...booking objects ] } }`
+Errors: 400 invalid view
 
-**Errors:** 400 invalid `view`
-
-#### `PATCH /bookings/:id`
-
+PATCH /bookings/:id
 Tutor only, and only for their own bookings. Accepts or declines a pending request. A declined booking frees the slot for other students.
 
-**Body:** `{ "status": "accepted" }` or `{ "status": "declined" }`
+Body: { "status": "accepted" } or { "status": "declined" }
 
-**Responses:** 200 `data.booking` · 400 invalid status · 403 not a tutor · 404 booking not found (or belongs to another tutor) · 409 already accepted or declined
+Responses: 200 data.booking · 400 invalid status · 403 not a tutor · 404 booking not found (or belongs to another tutor) · 409 already accepted or declined
 
-#### `PATCH /bookings/:id/cancel`
+PATCH /bookings/:id/cancel
+Student or tutor of this booking. Cancels a pending or accepted booking before the session starts (Sri Lanka time). The time slot becomes free again. No body needed.
 
-Student or tutor of this booking. Cancels a `pending` or `accepted` booking before the session starts (Sri Lanka time). The time slot becomes free again. No body needed.
+Responses: 200 data.booking (status cancelled) · 400 invalid id · 403 not a student or tutor · 404 booking not found (or not yours) · 409 already declined/cancelled/completed, or the session has already started
 
-**Responses:** 200 `data.booking` (status `cancelled`) · 400 invalid id · 403 not a student or tutor · 404 booking not found (or not yours) · 409 already declined/cancelled/completed, or the session has already started
+PATCH /bookings/:id/complete
+Tutor only, and only for their own bookings. Marks an accepted booking as completed once its start time has passed (Sri Lanka time). No body needed. The student can review the session once it is completed and paid.
 
-#### `PATCH /bookings/:id/complete`
+Responses: 200 data.booking (status completed) · 400 invalid id · 403 not a tutor · 404 booking not found (or belongs to another tutor) · 409 not accepted, or the session has not started yet
 
-Tutor only, and only for their own bookings. Marks an `accepted` booking as `completed` once its start time has passed (Sri Lanka time). No body needed. The student can review the session once it is completed and paid.
+PATCH /bookings/:id/reschedule
+Student only, and only for their own bookings. Asks the tutor to move an accepted booking to a new date and time. The booking keeps its old time until the tutor accepts.
 
-**Responses:** 200 `data.booking` (status `completed`) · 400 invalid id · 403 not a tutor · 404 booking not found (or belongs to another tutor) · 409 not accepted, or the session has not started yet
+Body: { "date": "2026-12-28", "time": "17:00" }
 
-### Notifications
+Rules checked by the server:
 
-In-app notifications for students and tutors. All endpoints need `Authorization: Bearer <token>`, and each user only sees their own. A notification object looks like this:
+The booking must be accepted, its session must not have started, and no other request may be waiting (otherwise 409).
+The new time must be different, in the future (Sri Lanka time) and in the tutor's weekly availability (otherwise 400).
+The new slot must not be booked (otherwise 409).
+Asking does not hold the new slot. Another student can still book it before the tutor answers.
+Responses: 200 data.booking (with rescheduleRequest) · 400 invalid input or rule broken · 403 not a student · 404 booking not found (or not yours) · 409 see the rules above
 
-```json
+PATCH /bookings/:id/reschedule/answer
+Tutor only, and only for their own bookings. Answers a waiting reschedule request before the original start time.
+
+Body: { "answer": "accepted" } or { "answer": "rejected" }
+
+accepted: the new time is checked again, then the booking moves to it and the old slot becomes free.
+rejected: the booking keeps its old time. The student can ask again.
+Responses: 200 data.booking · 400 invalid answer · 403 not a tutor · 404 booking not found (or belongs to another tutor) · 409 no request waiting, the session has already started, or the new time has passed, was taken or is no longer in the availability (the request stays, so the tutor can reject it)
+
+Notifications
+In-app notifications for students and tutors. All endpoints need Authorization: Bearer <token>, and each user only sees their own. A notification object looks like this:
+
 {
   "id": 7,
   "bookingId": 3,
@@ -431,55 +364,45 @@ In-app notifications for students and tutors. All endpoints need `Authorization:
   "isRead": false,
   "createdAt": "2026-12-22T03:00:12.000Z"
 }
-```
-
 The server creates them automatically:
 
-| Event | Who gets it |
-|---|---|
-| New booking request | tutor |
-| Booking accepted or declined | student |
-| Booking cancelled | the other person (student or tutor) |
-| Session completed | student ("You can leave a review after you pay for it.") |
-| Payment successful | student and tutor |
-| Reminder, 24 hours before an accepted session | student and tutor (one each per booking) |
-
+Event	Who gets it
+New booking request	tutor
+Booking accepted or declined	student
+Booking cancelled	the other person (student or tutor)
+Reschedule requested	tutor
+Reschedule accepted or rejected	student
+Session completed	student ("You can leave a review after you pay for it.")
+Payment successful	student and tutor
+Reminder, 24 hours before an accepted session	student and tutor (one each per session time, so a rescheduled session gets a new one)
 Reminders are checked every 10 minutes while the server is running.
 
-#### `GET /notifications`
-
+GET /notifications
 The logged-in user's latest 50 notifications, newest first, plus the number of unread ones.
 
-**Response 200:** `{ "status": "success", "data": { "notifications": [ ...notification objects ], "unreadCount": 2 } }`
+Response 200: { "status": "success", "data": { "notifications": [ ...notification objects ], "unreadCount": 2 } }
 
-#### `PATCH /notifications/:id/read`
-
+PATCH /notifications/:id/read
 Marks one notification as read. No body needed.
 
-**Responses:** 200 `data.notification` · 400 invalid id · 404 not found (or belongs to someone else)
+Responses: 200 data.notification · 400 invalid id · 404 not found (or belongs to someone else)
 
-#### `PATCH /notifications/read-all`
-
+PATCH /notifications/read-all
 Marks all of the user's notifications as read. No body needed.
 
-**Response 200:** `{ "status": "success", "message": "All notifications marked as read.", "data": { "updated": 2 } }`
+Response 200: { "status": "success", "message": "All notifications marked as read.", "data": { "updated": 2 } }
 
-### Reviews
+Reviews
+POST /reviews
+Student only. Reviews one of the student's own bookings. The booking must be completed and paid (a succeeded payment), and each booking can be reviewed once. Reviews cannot be edited or deleted.
 
-#### `POST /reviews`
+Body
 
-Student only. Reviews one of the student's own bookings. The booking must be `completed` and paid (a `succeeded` payment), and each booking can be reviewed once. Reviews cannot be edited or deleted.
-
-**Body**
-```json
 { "bookingId": 5, "rating": 5, "comment": "Explained loops very clearly." }
-```
+rating: whole number from 1 to 5.
+comment: optional, up to 1000 characters.
+Response 201
 
-- `rating`: whole number from 1 to 5.
-- `comment`: optional, up to 1000 characters.
-
-**Response 201**
-```json
 {
   "status": "success",
   "message": "Thank you for your review.",
@@ -487,18 +410,15 @@ Student only. Reviews one of the student's own bookings. The booking must be `co
     "review": { "id": 1, "bookingId": 5, "tutorId": 5, "rating": 5, "comment": "Explained loops very clearly." }
   }
 }
-```
+Errors: 400 invalid bookingId, rating or comment · 401 no or invalid token · 403 not a student · 404 booking not found (or belongs to another student) · 409 not completed, not paid, or already reviewed
 
-**Errors:** 400 invalid `bookingId`, `rating` or `comment` · 401 no or invalid token · 403 not a student · 404 booking not found (or belongs to another student) · 409 not completed, not paid, or already reviewed
-
-#### `GET /tutors/:id/reviews`
-
+GET /tutors/:id/reviews
 Any logged-in user. Returns a verified tutor's average rating and reviews, newest first. Only the student's first name is shown.
 
-**Query (optional):** `page` (default 1), `limit` (default 10, max 50)
+Query (optional): page (default 1), limit (default 10, max 50)
 
-**Response 200**
-```json
+Response 200
+
 {
   "status": "success",
   "data": {
@@ -517,22 +437,18 @@ Any logged-in user. Returns a verified tutor's average rating and reviews, newes
     "pagination": { "page": 1, "limit": 10, "total": 1, "totalPages": 1 }
   }
 }
-```
+Errors: 400 invalid tutor id · 401 no or invalid token · 404 tutor not found, not verified or suspended
 
-**Errors:** 400 invalid tutor id · 401 no or invalid token · 404 tutor not found, not verified or suspended
+Payments
+Payments use the PayHere sandbox, so no real money moves. A student pays after the session is completed. The price is the booking's hourlyRate for one hour, in LKR.
 
-### Payments
-
-Payments use the **PayHere sandbox**, so no real money moves. A student pays after the session is `completed`. The price is the booking's `hourlyRate` for one hour, in LKR.
-
-#### `POST /payments/checkout`
-
+POST /payments/checkout
 Student only, for their own completed and unpaid booking. Prepares a signed payment request.
 
-**Body:** `{ "bookingId": 5 }`
+Body: { "bookingId": 5 }
 
-**Response 200**
-```json
+Response 200
+
 {
   "status": "success",
   "data": {
@@ -558,16 +474,13 @@ Student only, for their own completed and unpaid booking. Prepares a signed paym
     }
   }
 }
-```
-
-**Frontend:** create an HTML form with `method="POST"` and `action` set to `checkoutUrl`, add one hidden input for each item in `fields`, and submit it. Do not change any value, or PayHere rejects the hash. PayHere sends the student back to `return_url` **without** saying if the payment worked, so load `GET /bookings/me` again and check `isPaid`.
+Frontend: create an HTML form with method="POST" and action set to checkoutUrl, add one hidden input for each item in fields, and submit it. Do not change any value, or PayHere rejects the hash. PayHere sends the student back to return_url without saying if the payment worked, so load GET /bookings/me again and check isPaid.
 
 If a payment fails or is cancelled, call this endpoint again to retry.
 
-**Errors:** 400 invalid `bookingId`, or no mobile number on the profile · 401 no or invalid token · 403 not a student · 404 booking not found (or belongs to another student) · 409 not completed, or already paid · 503 PayHere is not set up on the server
+Errors: 400 invalid bookingId, or no mobile number on the profile · 401 no or invalid token · 403 not a student · 404 booking not found (or belongs to another student) · 409 not completed, or already paid · 503 PayHere is not set up on the server
 
-#### `POST /payments/notify`
+POST /payments/notify
+Called by PayHere only, not by the frontend. PayHere sends the payment result here as form data. The server checks the md5sig signature, the amount and the currency, then saves the payment as succeeded with the commission and the tutor's earning. Repeated messages change nothing.
 
-Called by PayHere only, not by the frontend. PayHere sends the payment result here as form data. The server checks the `md5sig` signature, the amount and the currency, then saves the payment as `succeeded` with the commission and the tutor's earning. Repeated messages change nothing.
-
-**Responses:** 200 received · 400 wrong signature or amount · 404 payment not found
+Responses: 200 received · 400 wrong signature or amount · 404 payment not found

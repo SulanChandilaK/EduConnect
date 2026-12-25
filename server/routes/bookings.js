@@ -13,7 +13,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const SLOT_PATTERN = /^([01]\d|2[0-3]):00$/;
 
 // Allowed values for GET /me?view=
-const BOOKING_VIEWS = ['upcoming', 'past', 'cancelled'];
+const BOOKING_VIEWS = ['upcoming', 'past', 'cancelled', 'rescheduled'];
 
 // Columns every booking response uses. DATE_FORMAT / TIME_FORMAT give plain
 // strings ("2026-12-21", "16:00") so time zones cannot shift the date.
@@ -24,6 +24,8 @@ const BOOKING_COLUMNS = `
     b.subject,
     DATE_FORMAT(b.session_date, '%Y-%m-%d') AS session_date,
     TIME_FORMAT(b.start_time, '%H:%i') AS start_time,
+    DATE_FORMAT(b.requested_new_date, '%Y-%m-%d') AS new_date,
+    TIME_FORMAT(b.requested_new_start_time, '%H:%i') AS new_time,
     b.hourly_rate,
     b.note,
     b.status,
@@ -55,6 +57,8 @@ function toBooking(row) {
         subject: row.subject,
         date: row.session_date,
         time: row.start_time,
+        // The new time the student asked for, or null when nothing is waiting
+        rescheduleRequest: row.new_date ? { date: row.new_date, time: row.new_time } : null,
         note: row.note || '',
         hourlyRate: Number(row.hourly_rate),
         status: row.status,
@@ -90,6 +94,16 @@ async function findBookingById(bookingId) {
         [bookingId]
     );
     return rows.length > 0 ? toBooking(rows[0]) : null;
+}
+
+// true when this date and time is in the tutor's weekly availability
+async function isInAvailability(tutorProfileId, date, time) {
+    const [slots] = await pool.query(
+        `SELECT id FROM tutor_availability
+       WHERE tutor_profile_id = ? AND day_of_week = ? AND start_time = ?`,
+        [tutorProfileId, dayNameOf(date), time]
+    );
+    return slots.length > 0;
 }
 
 router.use(authenticate);
@@ -195,13 +209,7 @@ router.post('/', authorize('student'), async (req, res, next) => {
         }
 
         // 5. The slot must be in the tutor's weekly availability
-        const [slots] = await pool.query(
-            `SELECT id FROM tutor_availability
-       WHERE tutor_profile_id = ? AND day_of_week = ? AND start_time = ?`,
-            [tutorId, dayNameOf(date), time]
-        );
-
-        if (slots.length === 0) {
+        if (!(await isInAvailability(tutorId, date, time))) {
             return res.status(400).json({
                 status: 'error',
                 message: 'The tutor is not available at this time.',
@@ -244,7 +252,7 @@ router.post('/', authorize('student'), async (req, res, next) => {
     }
 });
 
-// GET /api/bookings/me?view=upcoming|past|cancelled
+// GET /api/bookings/me?view=upcoming|past|cancelled|rescheduled
 // Student: the requests they made. Tutor: the requests made to them.
 // Without "view" every booking is returned.
 router.get('/me', authorize('student', 'tutor'), async (req, res, next) => {
@@ -254,7 +262,7 @@ router.get('/me', authorize('student', 'tutor'), async (req, res, next) => {
         if (view !== undefined && !BOOKING_VIEWS.includes(view)) {
             return res.status(400).json({
                 status: 'error',
-                message: 'view must be "upcoming", "past" or "cancelled".',
+                message: 'view must be "upcoming", "past", "cancelled" or "rescheduled".',
             });
         }
 
@@ -279,6 +287,12 @@ router.get('/me', authorize('student', 'tutor'), async (req, res, next) => {
             params.push(now);
         } else if (view === 'cancelled') {
             sql += " AND b.status = 'cancelled'";
+        } else if (view === 'rescheduled') {
+            // Waiting for the tutor to answer the student's new time
+            sql += ` AND b.status = 'accepted'
+         AND b.requested_new_date IS NOT NULL
+         AND TIMESTAMP(b.session_date, b.start_time) > ?`;
+            params.push(now);
         } else if (view === 'past') {
             // Everything that is not upcoming and not cancelled
             sql += ` AND b.status <> 'cancelled'
@@ -287,7 +301,7 @@ router.get('/me', authorize('student', 'tutor'), async (req, res, next) => {
             params.push(now);
         }
 
-        // Upcoming: soonest first. Past and cancelled: newest first.
+        // Upcoming and rescheduled: soonest first. Past and cancelled: newest first.
         if (view === 'past' || view === 'cancelled') {
             sql += ' ORDER BY b.session_date DESC, b.start_time DESC';
         } else {
@@ -351,8 +365,10 @@ router.patch('/:id/cancel', authorize('student', 'tutor'), async (req, res, next
 
         // The status check in the WHERE stops a double click (or the other
         // person acting at the same moment) from changing it twice.
+        // A waiting reschedule request is cleared too.
         const [result] = await pool.query(
-            `UPDATE bookings SET status = 'cancelled'
+            `UPDATE bookings
+       SET status = 'cancelled', requested_new_date = NULL, requested_new_start_time = NULL
        WHERE id = ? AND status IN ('pending', 'accepted')`,
             [bookingId]
         );
@@ -420,8 +436,11 @@ router.patch('/:id/complete', authorize('tutor'), async (req, res, next) => {
             });
         }
 
+        // A reschedule request that was never answered is cleared too
         const [result] = await pool.query(
-            "UPDATE bookings SET status = 'completed' WHERE id = ? AND status = 'accepted'",
+            `UPDATE bookings
+       SET status = 'completed', requested_new_date = NULL, requested_new_start_time = NULL
+       WHERE id = ? AND status = 'accepted'`,
             [bookingId]
         );
 
@@ -440,6 +459,251 @@ router.patch('/:id/complete', authorize('tutor'), async (req, res, next) => {
         return res.status(200).json({
             status: 'success',
             message: 'Session marked as completed.',
+            data: { booking },
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
+// PATCH /api/bookings/:id/reschedule  (student only)
+// Body: { date: "YYYY-MM-DD", time: "HH:00" }
+// Asks the tutor to move an accepted booking. The old time stays until the tutor accepts.
+router.patch('/:id/reschedule', authorize('student'), async (req, res, next) => {
+    try {
+        const bookingId = Number(req.params.id);
+        const body = req.body || {}; // req.body is undefined when no JSON is sent
+        const date = String(body.date || '');
+        const time = String(body.time || '');
+
+        // 1. Check the request itself
+        if (!Number.isInteger(bookingId) || bookingId < 1) {
+            return res.status(400).json({ status: 'error', message: 'Invalid booking id.' });
+        }
+        if (!isValidDate(date) || !SLOT_PATTERN.test(time)) {
+            return res.status(400).json({
+                status: 'error',
+                message: 'date must be YYYY-MM-DD and time must be a one-hour slot like "16:00".',
+            });
+        }
+
+        // 2. Only the student who made the booking. Anyone else gets 404.
+        const [rows] = await pool.query(
+            `SELECT id, status, tutor_profile_id, requested_new_date,
+              DATE_FORMAT(session_date, '%Y-%m-%d') AS session_date,
+              TIME_FORMAT(start_time, '%H:%i') AS start_time
+       FROM bookings
+       WHERE id = ? AND student_id = ?`,
+            [bookingId, req.user.id]
+        );
+
+        if (rows.length === 0) {
+            return res.status(404).json({ status: 'error', message: 'Booking not found.' });
+        }
+
+        const found = rows[0];
+        const now = nowInSriLanka();
+
+        // 3. The booking must be accepted, not started and not already waiting
+        if (found.status !== 'accepted') {
+            return res.status(409).json({
+                status: 'error',
+                message: `Only an accepted booking can be rescheduled. This one is ${found.status}.`,
+            });
+        }
+        if (`${found.session_date} ${found.start_time}` <= now) {
+            return res.status(409).json({
+                status: 'error',
+                message: 'This session has already started, so it cannot be rescheduled.',
+            });
+        }
+        if (found.requested_new_date !== null) {
+            return res.status(409).json({
+                status: 'error',
+                message: 'You already asked for a new time. Please wait for the tutor to answer.',
+            });
+        }
+
+        // 4. The new time must be different, in the future and in the tutor's availability
+        if (date === found.session_date && time === found.start_time) {
+            return res.status(400).json({
+                status: 'error',
+                message: 'This is already the time of your session. Please choose another.',
+            });
+        }
+        if (`${date} ${time}` <= now) {
+            return res.status(400).json({
+                status: 'error',
+                message: 'This time has already passed. Please choose a future slot.',
+            });
+        }
+        if (!(await isInAvailability(found.tutor_profile_id, date, time))) {
+            return res.status(400).json({
+                status: 'error',
+                message: 'The tutor is not available at this time.',
+            });
+        }
+
+        // 5. The new slot must be free right now
+        const [taken] = await pool.query(
+            `SELECT id FROM bookings
+       WHERE tutor_profile_id = ? AND session_date = ? AND start_time = ?
+         AND status IN ('pending', 'accepted')`,
+            [found.tutor_profile_id, date, time]
+        );
+
+        if (taken.length > 0) {
+            return res.status(409).json({
+                status: 'error',
+                message: 'That time slot is already booked. Please choose another.',
+            });
+        }
+
+        // 6. Save the request. The WHERE stops a double click from saving it twice.
+        const [result] = await pool.query(
+            `UPDATE bookings
+       SET requested_new_date = ?, requested_new_start_time = ?
+       WHERE id = ? AND status = 'accepted' AND requested_new_date IS NULL`,
+            [date, time, bookingId]
+        );
+
+        if (result.affectedRows === 0) {
+            return res.status(409).json({
+                status: 'error',
+                message: 'This booking was just changed. Please refresh.',
+            });
+        }
+
+        const booking = await findBookingById(bookingId);
+
+        // Tell the tutor about the new time the student wants
+        await notifyBookingEvent(bookingId, 'reschedule_requested', req.user.id);
+
+        return res.status(200).json({
+            status: 'success',
+            message: 'Reschedule request sent to the tutor.',
+            data: { booking },
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
+// PATCH /api/bookings/:id/reschedule/answer  (tutor only)
+// Body: { answer: "accepted" } or { answer: "rejected" }
+// Accepted: the booking moves to the new time. Rejected: the old time stays.
+router.patch('/:id/reschedule/answer', authorize('tutor'), async (req, res, next) => {
+    try {
+        const bookingId = Number(req.params.id);
+        const body = req.body || {};
+        const answer = body.answer;
+
+        if (!Number.isInteger(bookingId) || bookingId < 1) {
+            return res.status(400).json({ status: 'error', message: 'Invalid booking id.' });
+        }
+        if (!['accepted', 'rejected'].includes(answer)) {
+            return res.status(400).json({
+                status: 'error',
+                message: 'answer must be "accepted" or "rejected".',
+            });
+        }
+
+        // Only the tutor this booking belongs to
+        const [rows] = await pool.query(
+            `SELECT b.id, b.status, b.tutor_profile_id,
+              DATE_FORMAT(b.session_date, '%Y-%m-%d') AS session_date,
+              TIME_FORMAT(b.start_time, '%H:%i') AS start_time,
+              DATE_FORMAT(b.requested_new_date, '%Y-%m-%d') AS new_date,
+              TIME_FORMAT(b.requested_new_start_time, '%H:%i') AS new_time
+       FROM bookings b
+       JOIN tutor_profiles tp ON tp.id = b.tutor_profile_id
+       WHERE b.id = ? AND tp.user_id = ?`,
+            [bookingId, req.user.id]
+        );
+
+        if (rows.length === 0) {
+            return res.status(404).json({ status: 'error', message: 'Booking not found.' });
+        }
+
+        const found = rows[0];
+        const now = nowInSriLanka();
+
+        if (found.status !== 'accepted' || found.new_date === null) {
+            return res.status(409).json({
+                status: 'error',
+                message: 'This booking has no reschedule request to answer.',
+            });
+        }
+        if (`${found.session_date} ${found.start_time}` <= now) {
+            return res.status(409).json({
+                status: 'error',
+                message: 'This session has already started, so it cannot be rescheduled.',
+            });
+        }
+
+        let result;
+
+        if (answer === 'accepted') {
+            // Check the new time again, because things may have changed since the student asked
+            if (`${found.new_date} ${found.new_time}` <= now) {
+                return res.status(409).json({
+                    status: 'error',
+                    message: 'The requested time has already passed. Please reject this request.',
+                });
+            }
+            if (!(await isInAvailability(found.tutor_profile_id, found.new_date, found.new_time))) {
+                return res.status(409).json({
+                    status: 'error',
+                    message: 'The requested time is no longer in your availability. Please reject this request.',
+                });
+            }
+
+            // Move the booking. The unique key uq_active_booking makes MySQL
+            // refuse the move if another booking already has the new slot.
+            try {
+                [result] = await pool.query(
+                    `UPDATE bookings
+             SET session_date = ?, start_time = ?,
+                 requested_new_date = NULL, requested_new_start_time = NULL
+             WHERE id = ? AND status = 'accepted'
+               AND requested_new_date = ? AND requested_new_start_time = ?`,
+                    [found.new_date, found.new_time, bookingId, found.new_date, found.new_time]
+                );
+            } catch (error) {
+                if (error.code === 'ER_DUP_ENTRY') {
+                    return res.status(409).json({
+                        status: 'error',
+                        message: 'The requested time was just booked by someone else. Please reject this request.',
+                    });
+                }
+                throw error;
+            }
+        } else {
+            // Rejected: only clear the request
+            [result] = await pool.query(
+                `UPDATE bookings
+         SET requested_new_date = NULL, requested_new_start_time = NULL
+         WHERE id = ? AND status = 'accepted'
+           AND requested_new_date = ? AND requested_new_start_time = ?`,
+                [bookingId, found.new_date, found.new_time]
+            );
+        }
+
+        if (result.affectedRows === 0) {
+            return res.status(409).json({
+                status: 'error',
+                message: 'This booking was just changed. Please refresh.',
+            });
+        }
+
+        const booking = await findBookingById(bookingId);
+
+        // Tell the student the tutor's answer
+        await notifyBookingEvent(bookingId, `reschedule_${answer}`, req.user.id);
+
+        return res.status(200).json({
+            status: 'success',
+            message: answer === 'accepted' ? 'Session moved to the new time.' : 'Reschedule request rejected.',
             data: { booking },
         });
     } catch (error) {
