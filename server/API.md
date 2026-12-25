@@ -568,6 +568,108 @@ If a payment fails or is cancelled, call this endpoint again to retry.
 
 #### `POST /payments/notify`
 
-Called by PayHere only, not by the frontend. PayHere sends the payment result here as form data. The server checks the `md5sig` signature, the amount and the currency, then saves the payment as `succeeded` with the commission and the tutor's earning. Repeated messages change nothing.
+Called by PayHere only, not by the frontend. PayHere sends the payment result here as form data. The server checks the `md5sig` signature, the amount and the currency, then saves the payment as `succeeded` with the commission and the tutor's earning, plus the payment date. Repeated messages change nothing.
 
 **Responses:** 200 received · 400 wrong signature or amount · 404 payment not found
+
+#### `GET /payments/me`
+
+Student only. The student's own payments, newest first, including `pending` and `failed` ones. The commission is not shown to students. No body needed.
+
+**Response 200**
+```json
+{
+  "status": "success",
+  "data": {
+    "payments": [
+      {
+        "id": 12,
+        "bookingId": 5,
+        "tutorName": "Test Tutor",
+        "subject": "ICT",
+        "date": "2026-12-15",
+        "time": "14:00",
+        "amount": 2000,
+        "currency": "LKR",
+        "status": "succeeded",
+        "paidAt": "2026-12-25T10:15:30.000Z",
+        "createdAt": "2026-12-25T10:14:02.000Z"
+      }
+    ]
+  }
+}
+```
+
+- `status`: `pending` (the student clicked Pay but PayHere has not confirmed it), `succeeded` or `failed`.
+- `paidAt` is the time PayHere confirmed the payment. It is `null` if the payment is not paid, or if it was paid before migration 006. Show "Not recorded" for a `succeeded` payment with no `paidAt`. `createdAt` is only the time the student clicked Pay.
+
+**Errors:** 401 no or invalid token · 403 not a student
+
+#### `GET /payments/earnings`
+
+Tutor only. The tutor's paid sessions, newest first, and the totals. Earnings are only recorded. EduConnect does not send money to tutors in this version.
+
+**Response 200**
+```json
+{
+  "status": "success",
+  "data": {
+    "summary": {
+      "paidSessions": 1,
+      "totalAmount": 2000,
+      "totalCommission": 200,
+      "totalEarning": 1800,
+      "currency": "LKR"
+    },
+    "payments": [
+      {
+        "id": 12,
+        "bookingId": 5,
+        "studentName": "Test Student",
+        "subject": "ICT",
+        "date": "2026-12-15",
+        "time": "14:00",
+        "amount": 2000,
+        "commission": 200,
+        "tutorEarning": 1800,
+        "paidAt": "2026-12-25T10:15:30.000Z"
+      }
+    ]
+  }
+}
+```
+
+With no paid sessions, the totals are `0` and `payments` is `[]`. `paidAt` can be `null` for payments made before migration 006.
+
+**Errors:** 401 no or invalid token · 403 not a tutor
+
+#### `GET /payments/:id/receipt`
+
+Student only, for one of their own `succeeded` payments. `id` is the payment id from `GET /payments/me`, not the booking id.
+
+**Response 200**
+```json
+{
+  "status": "success",
+  "data": {
+    "receipt": {
+      "receiptNumber": "EDU-12",
+      "paidAt": "2026-12-25T10:15:30.000Z",
+      "paymentReference": "320032707511",
+      "studentName": "Test Student",
+      "tutorName": "Test Tutor",
+      "bookingId": 5,
+      "subject": "ICT",
+      "date": "2026-12-15",
+      "time": "14:00",
+      "hours": 1,
+      "amount": 2000,
+      "currency": "LKR"
+    }
+  }
+}
+```
+
+`paymentReference` is the PayHere payment number. `paidAt` can be `null` for payments made before migration 006.
+
+**Errors:** 400 invalid id · 401 no or invalid token · 403 not a student · 404 payment not found (or belongs to another student) · 409 the payment has not succeeded
