@@ -288,7 +288,7 @@ Returns the public profile of one verified tutor. Available to any logged-in use
       "status": "verified",
       "rating": 0,
       "reviewCount": 0,
-      "availability": {}
+      "availability": { "Monday": ["16:00", "17:00"], "Saturday": ["09:00"] }
     }
   }
 }
@@ -297,7 +297,8 @@ Returns the public profile of one verified tutor. Available to any logged-in use
 **Notes:**
 - Only verified tutors with an active account are returned.
 - `rating` is the average rating to 1 decimal place. If `reviewCount` is 0, `rating` is 0 and means "no reviews yet".
-- `photo` and `availability` are still placeholders.
+- `availability` is the tutor's weekly one-hour slots, in the same format as `GET /tutors/me/availability`. Days with no slots are left out, and `{}` means the tutor has not saved any slots. It does not subtract bookings; use `GET /bookings/booked-slots` for a real date.
+- `photo` is still a placeholder.
 - Email, mobile number, user id and documents are never included.
 
 **Errors:**
