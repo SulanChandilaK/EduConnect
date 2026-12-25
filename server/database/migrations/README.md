@@ -68,3 +68,20 @@ The existing tutor_offerings table remains text-based for compatibility.
 - Inspect the database before retrying a partially completed migration.
 - Coordinate changes to shared databases with the database owner.
 - Do not commit database backups, credentials, API keys, or real account data.
+
+
+### Migration 006: Booking rescheduling and payment timestamp
+
+File: `006_rescheduling_and_payment_timestamp.sql`
+
+Adds two nullable columns to the bookings table:
+- `requested_new_date`
+- `requested_new_start_time`
+
+These store a student's requested alternative booking date and time.
+
+When the tutor accepts the request, the backend updates `session_date` and `start_time` and clears the requested values. When the tutor rejects the request, the backend clears the requested values without changing the original booking time.
+
+Adds `paid_at TIMESTAMP NULL DEFAULT NULL` to the payments table to record the actual successful payment time.
+
+The existing booking status values and active-slot unique constraint remain unchanged.

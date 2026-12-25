@@ -174,6 +174,11 @@ CREATE TABLE IF NOT EXISTS bookings (
     subject VARCHAR(100) NOT NULL,
     session_date DATE NOT NULL,
     start_time TIME NOT NULL,
+
+    -- Rescheduling request fields
+    requested_new_date DATE NULL,
+    requested_new_start_time TIME NULL,
+
     hourly_rate DECIMAL(10,2) NOT NULL,
     note TEXT NULL,
 
@@ -288,6 +293,9 @@ CREATE TABLE IF NOT EXISTS payments (
     status ENUM('pending', 'succeeded', 'failed', 'refunded')
         NOT NULL DEFAULT 'pending',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    -- Actual successful payment timestamp
+    paid_at TIMESTAMP NULL DEFAULT NULL,
 
     INDEX idx_payment_booking (booking_id),
 
