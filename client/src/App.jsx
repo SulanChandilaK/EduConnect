@@ -20,6 +20,9 @@ import AdminSettings from "./pages/admin/AdminSettings";
 import AdminDisputes from "./pages/admin/AdminDisputes";
 import AdminRefunds from "./pages/admin/AdminRefunds";
 import AdminReports from "./pages/admin/AdminReports";
+import TutorInsights from "./pages/tutor/TutorInsights";
+
+
 
 
 /**
@@ -86,6 +89,7 @@ export default function App() {
       <Route path="/tutor" element={tutor(<TutorDashboard />)} />
       <Route path="/tutor/profile" element={tutor(<TutorProfile />)} />
       <Route path="/tutor/availability" element={tutor(<TutorAvailability />)} />
+      <Route path="/tutor/insights" element={tutor(<TutorInsights />)} />
 
       {/* Admin routes */}
       <Route path="/admin" element={admin(<AdminApplications />)} />
