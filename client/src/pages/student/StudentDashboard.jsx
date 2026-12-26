@@ -19,6 +19,8 @@ import { useAuth } from "../../context/AuthContext";
 import { cancelBooking, getMyBookings } from "../../services/tutorService";
 import { createReview } from "../../services/reviewService";
 import { formatDate, formatLKR, formatTime } from "../../utils/format";
+import PayButton from "../../components/payment/PayButton";
+import PaymentReturnNotice from "../../components/payment/PaymentReturnNotice";
 
 const VIEW_TABS = [
   { value: "", label: "All" },
@@ -112,11 +114,10 @@ function ReviewModal({ booking, onClose, onSubmitted }) {
                 role="radio"
                 aria-checked={rating === star}
                 onClick={() => setRating(star)}
-                className={`grid h-10 w-10 place-items-center rounded-xl border text-lg transition ${
-                  star <= rating
+                className={`grid h-10 w-10 place-items-center rounded-xl border text-lg transition ${star <= rating
                     ? "border-amber-300 bg-amber-50 text-amber-500"
                     : "border-slate-200 bg-white text-slate-300 hover:border-slate-300"
-                }`}
+                  }`}
               >
                 ★
               </button>
@@ -257,6 +258,8 @@ export default function StudentDashboard() {
         onSubmitted={handleReviewSubmitted}
       />
 
+      <PaymentReturnNotice user={user} onPaid={loadBookings} />
+
       {error && <p role="alert" className={`${errorBox} mb-6`}>{error}</p>}
       {notice && <p role="status" className={`${successBox} mb-6`}>{notice}</p>}
 
@@ -280,11 +283,10 @@ export default function StudentDashboard() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setView(tab.value)}
-                  className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
-                    active
+                  className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${active
                       ? "bg-blue-600 text-white shadow-xs"
                       : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                  }`}
+                    }`}
                 >
                   {tab.label}
                 </button>
@@ -324,6 +326,10 @@ export default function StudentDashboard() {
                 ["pending", "accepted"].includes(b.status) &&
                 isFutureSession(b.date, b.time);
 
+              // Payment opens once the tutor accepts
+              const canPay =
+                ["accepted", "completed"].includes(b.status) && !b.isPaid;
+
               return (
                 <li
                   key={b.id}
@@ -350,6 +356,11 @@ export default function StudentDashboard() {
 
                   <div className="flex flex-wrap items-center gap-2.5">
                     <StatusBadge status={b.status} />
+
+                    {canPay && <PayButton booking={b} />}
+                    {Boolean(b.isPaid) && (
+                      <span className="text-xs font-semibold text-emerald-700">Paid</span>
+                    )}
 
                     {canCancel && (
                       <button

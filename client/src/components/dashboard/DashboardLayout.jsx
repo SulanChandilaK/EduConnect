@@ -17,6 +17,11 @@ const NAV_BY_ROLE = {
   ],
   admin: [
     { to: "/admin", label: "Tutor applications", end: true },
+    { to: "/admin/accounts", label: "Accounts" },
+    { to: "/admin/settings", label: "Settings" },
+    { to: "/admin/disputes", label: "Disputes" },
+    { to: "/admin/refunds", label: "Refunds" },
+    { to: "/admin/reports", label: "Reports" },
   ],
 };
 
