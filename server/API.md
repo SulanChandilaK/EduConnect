@@ -223,6 +223,96 @@ Revoke active session token on the server and add it to the database blacklist.
 
 ---
 
+### Admin: Accounts and Settings
+
+All `/admin` endpoints need `Authorization: Bearer <token>` from an admin account. Other roles get `403`.
+
+#### `GET /admin/users`
+All student and tutor accounts, newest first. Admin accounts are not listed.
+
+- **Success Response (200 OK):**
+  ```json
+  {
+    "status": "success",
+    "data": {
+      "users": [
+        {
+          "id": 12,
+          "fullName": "Kasun Perera",
+          "email": "kasun@example.com",
+          "role": "student",
+          "mobile": "0771234567",
+          "academicLevel": "GCE A/L",
+          "status": "active",
+          "createdAt": "2026-12-26T10:00:00.000Z"
+        }
+      ]
+    }
+  }
+  ```
+
+#### `POST /admin/users`
+Creates a student or tutor account. A tutor also gets an empty draft profile.
+
+- **Body:** `{ "fullName", "email", "mobile", "role": "student" | "tutor", "password", "academicLevel" }` (`academicLevel` is optional and only saved for students; `password` needs 8 or more characters)
+- **Success (201):** `{ "user": { ... } }` in `data`
+- **Errors:** `400` invalid field, `409` email already used
+
+#### `PATCH /admin/users/:id`
+Edits, suspends or reactivates an account. Send only the fields to change.
+
+- **Body:** any of `fullName`, `email`, `mobile`, `academicLevel`, `status` (`"active"` or `"suspended"`)
+- **Success (200):** `{ "user": { ... } }` in `data`
+- **Errors:** `400` invalid field, `404` not found (also for admin accounts), `409` email already used
+
+A suspended user can't log in, and their current token stops working straight away. Their bookings stay as they are.
+
+#### `DELETE /admin/users/:id`
+Deletes an account that has no bookings and no uploaded documents.
+
+- **Success (200):** `"message": "Account deleted."`
+- **Errors:** `404` not found, `409` the account has bookings or documents (suspend it instead)
+
+#### `GET /admin/settings`
+- **Success Response (200 OK):**
+  ```json
+  {
+    "status": "success",
+    "data": {
+      "subjects": [{ "id": 1, "name": "Physics", "isActive": true }],
+      "levels": [{ "id": 1, "name": "GCE A/L", "isActive": true }],
+      "commissionRate": 10
+    }
+  }
+  ```
+
+#### `POST /admin/subjects` and `POST /admin/levels`
+- **Body:** `{ "name": "Physics" }` (subjects up to 100 characters, levels up to 50)
+- **Success (201):** `{ "item": { "id", "name", "isActive" } }` in `data`
+- **Errors:** `400` invalid name, `409` already in the list
+
+#### `PATCH /admin/subjects/:id` and `PATCH /admin/levels/:id`
+Renames, hides or shows one item. Renaming does not change profiles that already use the old name.
+
+- **Body:** `{ "name": "..." }`, `{ "isActive": false }` or both
+- **Success (200):** `{ "item": { ... } }` in `data`
+- **Errors:** `400` invalid value, `404` not found, `409` name already in the list
+
+#### `PUT /admin/commission`
+- **Body:** `{ "commissionRate": 12.5 }` (0 to 100, up to 2 decimal places)
+- **Success (200):** `{ "commissionRate": 12.5 }` in `data`
+
+The new rate applies to payments that succeed after the change. Older payments keep their saved amounts.
+
+### Catalogue
+
+#### `GET /catalogue`
+The visible subjects and levels, for dropdowns. No login needed.
+
+- **Success (200):** `{ "subjects": [{ "id", "name" }], "levels": [{ "id", "name" }] }` in `data`
+
+---
+
 ## 4. Postman Collection
 
 The Postman collection for this API is located at:
