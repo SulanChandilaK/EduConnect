@@ -229,6 +229,20 @@ function parseQualifications(value) {
   return [String(value)];
 }
 
+// Turn weekly slot rows into { Monday: ["16:00", "17:00"], ... }
+function groupSlotsByDay(rows) {
+  const availability = {};
+
+  for (const row of rows) {
+    if (!availability[row.day_of_week]) {
+      availability[row.day_of_week] = [];
+    }
+    availability[row.day_of_week].push(String(row.start_time).slice(0, 5)); // "16:00:00" -> "16:00"
+  }
+
+  return availability;
+}
+
 // GET /api/tutors/:id: one verified tutor's public profile (any logged-in user)
 router.get(
   '/:id',
@@ -272,6 +286,15 @@ router.get(
       const subjects = [...new Set(offerings.map((o) => o.subject))];
       const levels = [...new Set(offerings.map((o) => o.academic_level))];
 
+      // The weekly slots the tutor saved with PUT /api/tutors/me/availability
+      const [slots] = await pool.query(
+        `SELECT day_of_week, start_time
+         FROM tutor_availability
+         WHERE tutor_profile_id = ?
+         ORDER BY start_time`,
+        [tutor.id]
+      );
+
       // Only public fields: no email, mobile, user id or documents.
       return res.json({
         status: 'success',
@@ -293,7 +316,7 @@ router.get(
             status: 'verified',
             rating: Number(tutor.avg_rating || 0), // 0 means no reviews yet
             reviewCount: Number(tutor.review_count || 0),
-            availability: {}, // filled in once the availability table exists
+            availability: groupSlotsByDay(slots), // {} means no slots saved yet
           },
         },
       });

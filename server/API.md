@@ -288,7 +288,7 @@ Returns the public profile of one verified tutor. Available to any logged-in use
       "status": "verified",
       "rating": 0,
       "reviewCount": 0,
-      "availability": {}
+      "availability": { "Monday": ["16:00", "17:00"], "Saturday": ["09:00"] }
     }
   }
 }
@@ -297,7 +297,8 @@ Returns the public profile of one verified tutor. Available to any logged-in use
 **Notes:**
 - Only verified tutors with an active account are returned.
 - `rating` is the average rating to 1 decimal place. If `reviewCount` is 0, `rating` is 0 and means "no reviews yet".
-- `photo` and `availability` are still placeholders.
+- `availability` is the tutor's weekly one-hour slots, in the same format as `GET /tutors/me/availability`. Days with no slots are left out, and `{}` means the tutor has not saved any slots. It does not subtract bookings; use `GET /bookings/booked-slots` for a real date.
+- `photo` is still a placeholder.
 - Email, mobile number, user id and documents are never included.
 
 **Errors:**
@@ -347,6 +348,7 @@ All booking endpoints need `Authorization: Bearer <token>`. A booking object loo
   "subject": "ICT",
   "date": "2026-12-21",
   "time": "16:00",
+  "rescheduleRequest": null,
   "note": "",
   "hourlyRate": 2500,
   "status": "pending",
@@ -356,7 +358,7 @@ All booking endpoints need `Authorization: Bearer <token>`. A booking object loo
 }
 ```
 
-`tutorId` is the tutor profile id (the same `id` as `GET /tutors`). `status` is `pending`, `accepted`, `declined`, `cancelled` or `completed`. Only `pending` and `accepted` bookings hold a time slot. `isPaid` is `true` once the session has a successful payment. Show the Pay button to the student when `status` is `completed` and `isPaid` is `false`. `canReview` is `true` when the student can leave a review: the booking is completed, paid and not reviewed yet.
+`tutorId` is the tutor profile id (the same `id` as `GET /tutors`). `status` is `pending`, `accepted`, `declined`, `cancelled` or `completed`. Only `pending` and `accepted` bookings hold a time slot. `isPaid` is `true` once the session has a successful payment. Show the Pay button to the student when `status` is `completed` and `isPaid` is `false`. `canReview` is `true` when the student can leave a review: the booking is completed, paid and not reviewed yet. `rescheduleRequest` is `null`, or `{ "date": "2026-12-28", "time": "17:00" }` while the student's new time is waiting for the tutor's answer. `date` and `time` keep the original time until the tutor accepts.
 
 #### `GET /bookings/booked-slots?tutorId=1&date=2026-12-21`
 
@@ -387,12 +389,13 @@ Rules checked by the server:
 
 Student or tutor. A student gets the bookings they made; a tutor gets the bookings made to them.
 
-**Query (optional):** `view=upcoming`, `view=past` or `view=cancelled`. Without `view`, every booking is returned (sorted by date and time).
+**Query (optional):** `view=upcoming`, `view=past`, `view=cancelled` or `view=rescheduled`. Without `view`, every booking is returned (sorted by date and time).
 
 | view | What it returns | Order |
 |---|---|---|
 | `upcoming` | `pending` or `accepted` bookings whose start time is still in the future (Sri Lanka time) | soonest first |
 | `cancelled` | `cancelled` bookings | newest first |
+| `rescheduled` | `accepted` future bookings with a reschedule request waiting for the tutor's answer (they are in `upcoming` too). Once answered, they are only in `upcoming` | soonest first |
 | `past` | everything else: `completed`, `declined`, and `pending`/`accepted` bookings whose start time has passed | newest first |
 
 **Response 200:** `{ "status": "success", "data": { "bookings": [ ...booking objects ] } }`
@@ -419,6 +422,31 @@ Tutor only, and only for their own bookings. Marks an `accepted` booking as `com
 
 **Responses:** 200 `data.booking` (status `completed`) · 400 invalid id · 403 not a tutor · 404 booking not found (or belongs to another tutor) · 409 not accepted, or the session has not started yet
 
+#### `PATCH /bookings/:id/reschedule`
+
+Student only, and only for their own bookings. Asks the tutor to move an `accepted` booking to a new date and time. The booking keeps its old time until the tutor accepts.
+
+**Body:** `{ "date": "2026-12-28", "time": "17:00" }`
+
+Rules checked by the server:
+- The booking must be `accepted`, its session must not have started, and no other request may be waiting (otherwise 409).
+- The new time must be different, in the future (Sri Lanka time) and in the tutor's weekly availability (otherwise 400).
+- The new slot must not be booked (otherwise 409).
+- Asking does not hold the new slot. Another student can still book it before the tutor answers.
+
+**Responses:** 200 `data.booking` (with `rescheduleRequest`) · 400 invalid input or rule broken · 403 not a student · 404 booking not found (or not yours) · 409 see the rules above
+
+#### `PATCH /bookings/:id/reschedule/answer`
+
+Tutor only, and only for their own bookings. Answers a waiting reschedule request before the original start time.
+
+**Body:** `{ "answer": "accepted" }` or `{ "answer": "rejected" }`
+
+- `accepted`: the new time is checked again, then the booking moves to it and the old slot becomes free.
+- `rejected`: the booking keeps its old time. The student can ask again.
+
+**Responses:** 200 `data.booking` · 400 invalid answer · 403 not a tutor · 404 booking not found (or belongs to another tutor) · 409 no request waiting, the session has already started, or the new time has passed, was taken or is no longer in the availability (the request stays, so the tutor can reject it)
+
 ### Notifications
 
 In-app notifications for students and tutors. All endpoints need `Authorization: Bearer <token>`, and each user only sees their own. A notification object looks like this:
@@ -440,9 +468,11 @@ The server creates them automatically:
 | New booking request | tutor |
 | Booking accepted or declined | student |
 | Booking cancelled | the other person (student or tutor) |
+| Reschedule requested | tutor |
+| Reschedule accepted or rejected | student |
 | Session completed | student ("You can leave a review after you pay for it.") |
 | Payment successful | student and tutor |
-| Reminder, 24 hours before an accepted session | student and tutor (one each per booking) |
+| Reminder, 24 hours before an accepted session | student and tutor (one each per session time, so a rescheduled session gets a new one) |
 
 Reminders are checked every 10 minutes while the server is running.
 

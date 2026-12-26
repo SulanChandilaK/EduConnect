@@ -15,6 +15,15 @@ import TutorProfile from "./pages/tutor/TutorProfile";
 import TutorAvailability from "./pages/tutor/TutorAvailability";
 import AdminApplications from "./pages/admin/AdminApplications";
 import AdminApplicationDetail from "./pages/admin/AdminApplicationDetail";
+import AdminAccounts from "./pages/admin/AdminAccounts";
+import AdminSettings from "./pages/admin/AdminSettings";
+import AdminDisputes from "./pages/admin/AdminDisputes";
+import AdminRefunds from "./pages/admin/AdminRefunds";
+import AdminReports from "./pages/admin/AdminReports";
+import TutorInsights from "./pages/tutor/TutorInsights";
+
+
+
 
 /**
  * Global fallback page rendered for any unmatched route.
@@ -80,6 +89,7 @@ export default function App() {
       <Route path="/tutor" element={tutor(<TutorDashboard />)} />
       <Route path="/tutor/profile" element={tutor(<TutorProfile />)} />
       <Route path="/tutor/availability" element={tutor(<TutorAvailability />)} />
+      <Route path="/tutor/insights" element={tutor(<TutorInsights />)} />
 
       {/* Admin routes */}
       <Route path="/admin" element={admin(<AdminApplications />)} />
@@ -87,6 +97,11 @@ export default function App() {
         path="/admin/applications/:id"
         element={admin(<AdminApplicationDetail />)}
       />
+      <Route path="/admin/accounts" element={admin(<AdminAccounts />)} />
+      <Route path="/admin/settings" element={admin(<AdminSettings />)} />
+      <Route path="/admin/disputes" element={admin(<AdminDisputes />)} />
+      <Route path="/admin/refunds" element={admin(<AdminRefunds />)} />
+      <Route path="/admin/reports" element={admin(<AdminReports />)} />
 
       {/* Catch-all 404 route */}
       <Route path="*" element={<NotFoundPage />} />

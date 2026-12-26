@@ -35,6 +35,8 @@ async function getBookingDetails(bookingId) {
         `SELECT b.id, b.subject,
             DATE_FORMAT(b.session_date, '%Y-%m-%d') AS session_date,
             TIME_FORMAT(b.start_time, '%H:%i') AS start_time,
+            DATE_FORMAT(b.requested_new_date, '%Y-%m-%d') AS new_date,
+            TIME_FORMAT(b.requested_new_start_time, '%H:%i') AS new_time,
             b.student_id,
             student.full_name AS student_name,
             tp.user_id AS tutor_user_id,
@@ -50,7 +52,8 @@ async function getBookingDetails(bookingId) {
 }
 
 // Creates the right notification for a booking event.
-// event: 'requested', 'accepted', 'declined', 'cancelled', 'completed' or 'paid'
+// event: 'requested', 'accepted', 'declined', 'cancelled', 'completed', 'paid',
+//        'reschedule_requested', 'reschedule_accepted' or 'reschedule_rejected'
 // actorUserId: the user who did the action (needed for 'cancelled')
 async function notifyBookingEvent(bookingId, event, actorUserId) {
     try {
@@ -81,6 +84,17 @@ async function notifyBookingEvent(bookingId, event, actorUserId) {
         } else if (event === 'paid') {
             await notifyUser(b.student_id, b.id, `Your payment for the ${session} was successful. You can now leave a review.`);
             await notifyUser(b.tutor_user_id, b.id, `${b.student_name} paid for the ${session}.`);
+        } else if (event === 'reschedule_requested') {
+            await notifyUser(
+                b.tutor_user_id,
+                b.id,
+                `${b.student_name} asked to move the ${session} to ${b.new_date} at ${b.new_time}.`
+            );
+        } else if (event === 'reschedule_accepted') {
+            // The booking already has the new time here
+            await notifyUser(b.student_id, b.id, `${b.tutor_name} accepted the new time. Your ${session} is confirmed.`);
+        } else if (event === 'reschedule_rejected') {
+            await notifyUser(b.student_id, b.id, `${b.tutor_name} rejected the new time. Your ${session} stays as it was.`);
         }
     } catch (error) {
         console.error('Could not create booking notification:', error.message);
@@ -113,12 +127,13 @@ async function sendDueReminders() {
             ];
 
             for (const person of people) {
-                // Skip if this person already has a reminder for this booking
+                // Skip if this person already has a reminder for this date and time.
+                // A rescheduled session has a new time, so it gets a new reminder.
                 const [sent] = await pool.query(
                     `SELECT id FROM notifications
            WHERE booking_id = ? AND recipient_user_id = ? AND message LIKE ?
            LIMIT 1`,
-                    [b.id, person.userId, `${REMINDER_PREFIX}%`]
+                    [b.id, person.userId, `${REMINDER_PREFIX}% on ${b.session_date} at ${b.start_time} %`]
                 );
 
                 if (sent.length === 0) {
