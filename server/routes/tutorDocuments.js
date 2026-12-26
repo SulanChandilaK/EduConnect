@@ -1,29 +1,21 @@
 const express = require('express');
 const multer = require('multer');
 const path = require('node:path');
-const os = require('node:os');
 const fs = require('node:fs/promises');
 const { randomUUID } = require('node:crypto');
 
 const pool = require('../config/db');
 const { authenticate } = require('../middlewares/auth');
 const { authorize } = require('../middlewares/authorize');
+const {
+  DOCUMENT_DIR,
+  prepareDocumentDir,
+} = require('../utils/documentStorage');
 
 const router = express.Router();
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const MAX_DOCUMENTS = 5;
-
-// Private development storage, outside the repository.
-const DOCUMENT_DIR = path.join(
-  os.homedir(),
-  'EduConnect-private',
-  'tutor-documents'
-);
-
-// Windows doesn't expose POSIX permission bits (Node reports 0o666 for
-// directories), so the owner-only mode check only applies on POSIX systems.
-const SUPPORTS_POSIX_PERMISSIONS = process.platform !== 'win32';
 
 const parseUpload = multer({
   storage: multer.memoryStorage(),
@@ -184,18 +176,8 @@ router.post(
     try {
       const accepted = validateFile(req.file);
 
-      // The directory must already exist.
-      const directory = await fs.lstat(DOCUMENT_DIR);
-
-      if (
-        !directory.isDirectory() ||
-        directory.isSymbolicLink() ||
-        (SUPPORTS_POSIX_PERMISSIONS && (directory.mode & 0o077) !== 0)
-      ) {
-        throw new Error(
-          'Document directory must be a private directory with owner-only permissions.'
-        );
-      }
+      // Create the private folder if needed, and check it is safe to use.
+      await prepareDocumentDir();
 
       connection = await pool.getConnection();
 

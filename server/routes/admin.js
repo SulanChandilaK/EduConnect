@@ -1,18 +1,11 @@
 const express = require('express');
-const path = require('node:path');
-const os = require('node:os');
 
 const pool = require('../config/db');
 const { authenticate } = require('../middlewares/auth');
 const { requireAdmin } = require('../middlewares/requireAdmin');
+const { DOCUMENT_DIR } = require('../utils/documentStorage');
 
 const router = express.Router();
-
-const DOCUMENT_DIR = path.join(
-    os.homedir(),
-    'EduConnect-private',
-    'tutor-documents'
-);
 
 const STORAGE_KEY_PATTERN =
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(pdf|png|jpg)$/i;
