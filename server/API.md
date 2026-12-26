@@ -304,6 +304,46 @@ Renames, hides or shows one item. Renaming does not change profiles that already
 
 The new rate applies to payments that succeed after the change. Older payments keep their saved amounts.
 
+### Disputes
+
+#### `POST /disputes`
+Student or tutor of the session. Reports a problem with an accepted or completed session, after its start time. Each person can have one open dispute per session.
+
+- **Body:** `{ "bookingId": 12, "description": "The tutor did not join the session." }` (1 to 1000 characters)
+- **Success Response (201 Created):**
+  ```json
+  {
+    "status": "success",
+    "message": "Your problem was reported. An administrator will review it.",
+    "data": {
+      "dispute": {
+        "id": 1,
+        "bookingId": 12,
+        "description": "The tutor did not join the session.",
+        "status": "open",
+        "resolution": null,
+        "createdAt": "2026-12-26T10:00:00.000Z"
+      }
+    }
+  }
+  ```
+- **Errors:** `400` invalid field, `404` booking not found or not yours, `409` session not started, not accepted or completed, or you already have an open dispute for it
+
+#### `GET /disputes/me`
+The disputes the logged-in student or tutor raised, newest first: `{ "disputes": [ ... ] }` in `data`, with the same fields as above.
+
+#### `GET /admin/disputes?status=open`
+Admin only. `status` is `open` (default) or `resolved`. Oldest first.
+
+- **Success (200):** `{ "disputes": [ ... ] }` in `data`. Each one also has `raisedBy` (name) and `raisedByRole` (`student` or `tutor`).
+
+#### `PATCH /admin/disputes/:id/resolve`
+Admin only. Closes the dispute and sends the decision to the student and the tutor as a notification.
+
+- **Body:** `{ "resolution": "..." }` (1 to 1000 characters)
+- **Success (200):** `{ "dispute": { ... } }` in `data`
+- **Errors:** `400` invalid resolution, `404` not found, `409` already resolved
+
 ### Catalogue
 
 #### `GET /catalogue`
@@ -562,6 +602,7 @@ The server creates them automatically:
 | Reschedule accepted or rejected | student |
 | Session completed | student ("You can leave a review after you pay for it.") |
 | Payment successful | student and tutor |
+| Dispute resolved | student and tutor (includes the admin's decision) |
 | Reminder, 24 hours before an accepted session | student and tutor (one each per session time, so a rescheduled session gets a new one) |
 
 Reminders are checked every 10 minutes while the server is running.
