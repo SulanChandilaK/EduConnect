@@ -26,13 +26,18 @@ import {
   getMyBookings,
   updateBookingStatus,
 } from "../../services/tutorService";
+import { getMyDisputes } from "../../services/disputeService";
 import { formatDate, formatLKR, formatTime } from "../../utils/format";
+import RescheduleAnswer from "../../components/booking/RescheduleAnswer";
+import ReportProblemModal from "../../components/booking/ReportProblemModal";
+import MyDisputesSection from "../../components/booking/MyDisputesSection";
 
 const VIEW_TABS = [
   { value: "", label: "All" },
   { value: "upcoming", label: "Upcoming" },
   { value: "past", label: "Past" },
   { value: "cancelled", label: "Cancelled" },
+  { value: "rescheduled", label: "Rescheduled" },
 ];
 
 const ICONS = {
@@ -170,6 +175,11 @@ export default function TutorDashboard() {
   const [busyId, setBusyId] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null); // { type: 'decline'|'cancel'|'complete', booking }
 
+  const [disputes, setDisputes] = useState([]);
+  const [disputesLoading, setDisputesLoading] = useState(true);
+  const [disputesError, setDisputesError] = useState("");
+  const [reporting, setReporting] = useState(null);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -193,9 +203,26 @@ export default function TutorDashboard() {
     }
   }, [user, view]);
 
+  const loadDisputes = useCallback(async () => {
+    setDisputesLoading(true);
+    setDisputesError("");
+    try {
+      const list = await getMyDisputes();
+      setDisputes(list);
+    } catch (err) {
+      setDisputesError(err.message);
+    } finally {
+      setDisputesLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    loadDisputes();
+  }, [loadDisputes]);
 
   async function acceptBooking(bookingId) {
     setBusyId(`${bookingId}-accepted`);
@@ -236,6 +263,12 @@ export default function TutorDashboard() {
     } finally {
       setBusyId(null);
     }
+  }
+
+  async function handleDisputeSubmitted() {
+    setReporting(null);
+    setNotice("Your problem was reported. An administrator will review it.");
+    await loadDisputes();
   }
 
   const completion = computeProfileCompletion(profile);
@@ -292,6 +325,12 @@ export default function TutorDashboard() {
         busy={busyId !== null}
         onConfirm={runConfirmedAction}
         onCancel={() => setConfirmAction(null)}
+      />
+
+      <ReportProblemModal
+        booking={reporting}
+        onClose={() => setReporting(null)}
+        onSubmitted={handleDisputeSubmitted}
       />
 
       {/* Royal-Blue Gradient Summary Strip */}
@@ -561,6 +600,8 @@ export default function TutorDashboard() {
               const canCancel =
                 ["pending", "accepted"].includes(b.status) && !started;
               const canComplete = b.status === "accepted" && started;
+              const canReport =
+                ["accepted", "completed"].includes(b.status) && started;
 
               return (
                 <li
@@ -634,6 +675,13 @@ export default function TutorDashboard() {
                       <>
                         <StatusBadge status={b.status} />
 
+                        <RescheduleAnswer
+                          booking={b}
+                          onDone={(msg) => {
+                            setNotice(msg);
+                            loadData();
+                          }}
+                        />
                         {canComplete && (
                           <button
                             type="button"
@@ -660,6 +708,17 @@ export default function TutorDashboard() {
                             Cancel
                           </button>
                         )}
+
+                        {canReport && (
+                          <button
+                            type="button"
+                            disabled={busyId !== null}
+                            onClick={() => setReporting(b)}
+                            className={secondaryBtn}
+                          >
+                            Report a problem
+                          </button>
+                        )}
                       </>
                     )}
                   </div>
@@ -669,6 +728,12 @@ export default function TutorDashboard() {
           </ul>
         )}
       </section>
+
+      <MyDisputesSection
+        disputes={disputes}
+        loading={disputesLoading}
+        error={disputesError}
+      />
     </DashboardLayout>
   );
 }

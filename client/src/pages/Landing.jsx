@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import Navbar from "../components/Navbar";
 import { useAuth } from "../context/AuthContext";
-import { LEVELS, SUBJECTS as SUBJECT_LIST } from "../mocks/tutors";
+import { getCatalogue } from "../services/catalogueService";
 import { getTutors } from "../services/tutorService";
 import { focusRing } from "../components/ui/styles";
 
@@ -330,7 +330,6 @@ function HeroVisual({ verifiedCount }) {
         )}
       </div>
 
-      {/* Floating Glass/White Stat Card - Top Right */}
       <div className="animate-float absolute -right-2 top-3 z-20 flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white/95 px-3.5 py-2.5 shadow-xl shadow-slate-900/10 backdrop-blur-md transition-transform duration-300 hover:-translate-y-1 hover:shadow-2xl sm:-right-6">
         <div className="grid h-9 w-9 place-items-center rounded-xl bg-amber-100 text-amber-600">
           <Icon name="star" filled className="h-4.5 w-4.5" />
@@ -341,7 +340,6 @@ function HeroVisual({ verifiedCount }) {
         </div>
       </div>
 
-      {/* Floating Verified Tutor Pill - Bottom Left */}
       <a
         href="#find-tutors"
         className="absolute -bottom-4 -left-2 z-20 flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white/95 p-3 shadow-xl shadow-slate-900/10 backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-blue-300 hover:shadow-2xl sm:-left-6"
@@ -391,8 +389,11 @@ function VerifiedBadge() {
 export default function Landing() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [selectedSubject, setSelectedSubject] = useState("Combined Maths");
-  const [selectedLevel, setSelectedLevel] = useState("GCE A/L");
+  const [selectedSubject, setSelectedSubject] = useState("");
+  const [selectedLevel, setSelectedLevel] = useState("");
+  const [catalogue, setCatalogue] = useState({ subjects: [], levels: [] });
+  const [catalogueLoading, setCatalogueLoading] = useState(true);
+  const [catalogueError, setCatalogueError] = useState("");
   const [subjectTab, setSubjectTab] = useState("all");
   const [activeStep, setActiveStep] = useState(0);
   const [tutorMediumFilter, setTutorMediumFilter] = useState("all");
@@ -401,6 +402,27 @@ export default function Landing() {
 
   const [registeredTutors, setRegisteredTutors] = useState([]);
   const [countsLoading, setCountsLoading] = useState(false);
+
+  useEffect(() => {
+    let ignore = false;
+    setCatalogueLoading(true);
+    setCatalogueError("");
+
+    getCatalogue()
+      .then((data) => {
+        if (!ignore) setCatalogue(data);
+      })
+      .catch((err) => {
+        if (!ignore) setCatalogueError(err.message);
+      })
+      .finally(() => {
+        if (!ignore) setCatalogueLoading(false);
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!user) {
@@ -463,7 +485,6 @@ export default function Landing() {
       <Navbar />
 
       <main className="flex-1">
-        {/* 1. HERO SECTION */}
         <section className="relative overflow-hidden bg-linear-to-b from-slate-50 via-blue-50/40 to-white">
           <div className="mx-auto grid max-w-7xl items-center gap-10 px-6 pt-8 pb-12 sm:px-10 lg:grid-cols-12 lg:pt-10 lg:pb-14">
             <div className="space-y-5 lg:col-span-7">
@@ -494,13 +515,16 @@ export default function Landing() {
                   </label>
                   <select
                     id="hero-subject"
+                    disabled={catalogueLoading}
                     value={selectedSubject}
                     onChange={(e) => setSelectedSubject(e.target.value)}
-                    className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900 transition focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15"
+                    className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900 transition focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15 disabled:bg-slate-100"
                   >
-                    <option value="">All subjects</option>
-                    {SUBJECT_LIST.map((s) => (
-                      <option key={s} value={s}>{s}</option>
+                    <option value="">
+                      {catalogueLoading ? "Loading subjects..." : "All subjects"}
+                    </option>
+                    {catalogue.subjects.map((s) => (
+                      <option key={s.id} value={s.name}>{s.name}</option>
                     ))}
                   </select>
                 </div>
@@ -511,13 +535,16 @@ export default function Landing() {
                   </label>
                   <select
                     id="hero-level"
+                    disabled={catalogueLoading}
                     value={selectedLevel}
                     onChange={(e) => setSelectedLevel(e.target.value)}
-                    className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900 transition focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15"
+                    className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900 transition focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15 disabled:bg-slate-100"
                   >
-                    <option value="">All levels</option>
-                    {LEVELS.map((l) => (
-                      <option key={l} value={l}>{l}</option>
+                    <option value="">
+                      {catalogueLoading ? "Loading levels..." : "All levels"}
+                    </option>
+                    {catalogue.levels.map((l) => (
+                      <option key={l.id} value={l.name}>{l.name}</option>
                     ))}
                   </select>
                 </div>
@@ -531,6 +558,12 @@ export default function Landing() {
                     Find Tutors
                   </button>
                 </div>
+
+                {catalogueError && (
+                  <p role="alert" className="sm:col-span-12 text-xs font-medium text-red-700">
+                    Could not load subjects and levels: {catalogueError}
+                  </p>
+                )}
               </form>
 
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs font-medium text-slate-600">
@@ -555,7 +588,6 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* 2. DEEP NAVY STATS RIBBON */}
         <section
           aria-label="Platform highlights"
           className="bg-linear-to-r from-blue-950 via-blue-900 to-slate-950 py-11 text-white"
@@ -572,7 +604,11 @@ export default function Landing() {
                 label: "Verified Tutors",
               },
               { icon: "users", value: "100%", label: "Credential Checked" },
-              { icon: "book", value: `${SUBJECT_LIST.length}`, label: "O/L & A/L Subjects" },
+              {
+                icon: "book",
+                value: catalogueLoading ? "..." : `${catalogue.subjects.length}`,
+                label: "O/L & A/L Subjects",
+              },
               { icon: "star", value: "4.9 / 5", label: "Average Rating" },
             ].map((stat) => (
               <div key={stat.label} className="flex items-center gap-4">
@@ -592,7 +628,6 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* 3. INTERACTIVE POPULAR SUBJECTS WITH LIVE TUTOR COUNTS */}
         <section id="subjects" className="scroll-mt-24 bg-white py-18">
           <div className="mx-auto max-w-7xl px-6 sm:px-10">
             <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
@@ -678,7 +713,6 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* 4. INTERACTIVE HOW IT WORKS (VIBRANT ROYAL BLUE SECTION) */}
         <section
           id="how-it-works"
           className="relative isolate scroll-mt-24 overflow-hidden bg-linear-to-br from-blue-600 via-blue-700 to-blue-900 py-18 text-white"
@@ -774,7 +808,6 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* 5. WHY CHOOSE EDUCONNECT SPLIT SECTION */}
         <section
           id="why-educonnect"
           className="scroll-mt-24 border-b border-slate-200/80 bg-white py-18"
@@ -815,7 +848,6 @@ export default function Landing() {
             </div>
 
             <div className="lg:col-span-5">
-              {/* 3D Pop-Out Mentor Verification Card */}
               <div className="group/mentor relative mx-auto max-w-[22.5rem] pt-10">
                 <div className="relative rounded-3xl bg-linear-to-br from-blue-600 via-blue-800 to-blue-950 px-5 pb-5 pt-0 text-white shadow-2xl shadow-blue-950/20 ring-1 ring-white/15">
                   <div
@@ -900,7 +932,6 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* 6. TOP-RATED TUTORS WITH INTERACTIVE MEDIUM FILTER */}
         <section id="find-tutors" className="bg-slate-50/80 scroll-mt-24 py-18">
           <div className="mx-auto max-w-7xl px-6 sm:px-10">
             <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
@@ -1008,7 +1039,6 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* 7. STUDENT & PARENT TESTIMONIALS */}
         <section className="relative isolate overflow-hidden bg-linear-to-br from-blue-950 via-blue-900 to-slate-950 py-18 text-white">
           <div
             aria-hidden="true"
@@ -1061,7 +1091,6 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* 8. FAQ ACCORDION */}
         <section id="faq" className="scroll-mt-24 bg-slate-50 py-18">
           <div className="mx-auto max-w-3xl px-6 sm:px-10">
             <div className="mb-10 text-center">
@@ -1110,7 +1139,6 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* 9. TUTOR REGISTRATION CTA BANNER */}
         <section id="become-tutor" className="scroll-mt-24 bg-white py-18">
           <div className="mx-auto max-w-7xl px-6 sm:px-10">
             <div className="relative isolate overflow-hidden rounded-3xl bg-linear-to-r from-blue-600 via-blue-700 to-blue-950 px-7 py-12 text-white shadow-xl shadow-blue-950/15 sm:px-12">
@@ -1154,7 +1182,6 @@ export default function Landing() {
         </section>
       </main>
 
-      {/* 10. MULTI-COLUMN DEEP NAVY FOOTER */}
       <footer className="bg-slate-950 text-slate-300">
         <div className="mx-auto grid max-w-7xl gap-10 px-6 py-14 sm:grid-cols-2 sm:px-10 lg:grid-cols-4">
           <div className="space-y-4">

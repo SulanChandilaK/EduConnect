@@ -2,7 +2,7 @@ import { apiFetch } from "./api";
 
 // Switch to false once the backend has this endpoint:
 //   GET /admin/reports -> same shape as SAMPLE below
-const USE_MOCK = true;
+const USE_MOCK = false;
 
 const SAMPLE = {
   users: { students: 42, tutors: 12 },

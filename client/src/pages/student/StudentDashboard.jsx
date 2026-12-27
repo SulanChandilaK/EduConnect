@@ -23,12 +23,17 @@ import { createReview } from "../../services/reviewService";
 import { formatDate, formatLKR, formatTime } from "../../utils/format";
 import PayButton from "../../components/payment/PayButton";
 import PaymentReturnNotice from "../../components/payment/PaymentReturnNotice";
+import RescheduleButton from "../../components/booking/RescheduleButton";
+import ReportProblemModal from "../../components/booking/ReportProblemModal";
+import MyDisputesSection from "../../components/booking/MyDisputesSection";
+import { getMyDisputes } from "../../services/disputeService";
 
 const VIEW_TABS = [
   { value: "", label: "All" },
   { value: "upcoming", label: "Upcoming" },
   { value: "past", label: "Past" },
   { value: "cancelled", label: "Cancelled" },
+  { value: "rescheduled", label: "Rescheduled" },
 ];
 
 const ICONS = {
@@ -110,9 +115,8 @@ function StatCard({
     <button
       type="button"
       onClick={onClick}
-      className={`${interactiveCardClass} ${focusRing} group flex w-full flex-col text-left motion-reduce:transform-none motion-reduce:transition-none ${
-        active ? "border-blue-400 bg-blue-50/40 ring-2 ring-blue-600/20" : ""
-      }`}
+      className={`${interactiveCardClass} ${focusRing} group flex w-full flex-col text-left motion-reduce:transform-none motion-reduce:transition-none ${active ? "border-blue-400 bg-blue-50/40 ring-2 ring-blue-600/20" : ""
+        }`}
     >
       <div className="flex w-full items-center justify-between gap-3">
         <p className="text-sm font-medium text-slate-600">{label}</p>
@@ -211,11 +215,10 @@ function ReviewModal({ booking, onClose, onSubmitted }) {
                 aria-checked={rating === star}
                 aria-label={`${star} star${star === 1 ? "" : "s"}`}
                 onClick={() => setRating(star)}
-                className={`grid h-10 w-10 place-items-center rounded-xl border transition duration-150 motion-reduce:transition-none ${focusRing} ${
-                  star <= rating
+                className={`grid h-10 w-10 place-items-center rounded-xl border transition duration-150 motion-reduce:transition-none ${focusRing} ${star <= rating
                     ? "border-amber-300 bg-amber-50 text-amber-500 shadow-2xs"
                     : "border-slate-200 bg-white text-slate-300 hover:border-slate-300 hover:text-amber-300"
-                }`}
+                  }`}
               >
                 <Icon name="star" filled className="h-5 w-5" />
               </button>
@@ -279,6 +282,10 @@ export default function StudentDashboard() {
   const [cancelling, setCancelling] = useState(null);
   const [cancelBusy, setCancelBusy] = useState(false);
   const [reviewing, setReviewing] = useState(null);
+  const [disputes, setDisputes] = useState([]);
+  const [disputesLoading, setDisputesLoading] = useState(true);
+  const [disputesError, setDisputesError] = useState("");
+  const [reporting, setReporting] = useState(null);
 
   const loadBookings = useCallback(async () => {
     setLoading(true);
@@ -300,9 +307,12 @@ export default function StudentDashboard() {
     }
   }, [user, view]);
 
+
   useEffect(() => {
     loadBookings();
   }, [loadBookings]);
+
+
 
   async function handleConfirmCancel() {
     if (!cancelling) return;
@@ -319,6 +329,29 @@ export default function StudentDashboard() {
     } finally {
       setCancelBusy(false);
     }
+  }
+
+  const loadDisputes = useCallback(async () => {
+    setDisputesLoading(true);
+    setDisputesError("");
+    try {
+      const list = await getMyDisputes();
+      setDisputes(list);
+    } catch (err) {
+      setDisputesError(err.message);
+    } finally {
+      setDisputesLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadDisputes();
+  }, [loadDisputes]);
+
+  async function handleDisputeSubmitted() {
+    setReporting(null);
+    setNotice("Your problem was reported. An administrator will review it.");
+    await loadDisputes();
   }
 
   function handleReviewSubmitted(bookingId) {
@@ -355,6 +388,12 @@ export default function StudentDashboard() {
         booking={reviewing}
         onClose={() => setReviewing(null)}
         onSubmitted={handleReviewSubmitted}
+      />
+
+      <ReportProblemModal
+        booking={reporting}
+        onClose={() => setReporting(null)}
+        onSubmitted={handleDisputeSubmitted}
       />
 
       {/* Gradient Summary Strip (matches Landing page visual language) */}
@@ -505,11 +544,10 @@ export default function StudentDashboard() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setView(tab.value)}
-                  className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all motion-reduce:transition-none ${focusRing} ${
-                    active
+                  className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all motion-reduce:transition-none ${focusRing} ${active
                       ? "bg-blue-600 text-white shadow-xs shadow-blue-600/25"
                       : "border border-slate-200 bg-white text-slate-600 hover:border-blue-200 hover:bg-blue-50/50 hover:text-blue-700"
-                  }`}
+                    }`}
                 >
                   {tab.label}
                 </button>
@@ -571,6 +609,13 @@ export default function StudentDashboard() {
               // Payment opens once the tutor accepts
               const canPay = b.status === "completed" && !b.isPaid;
 
+              // report button only shows for accepted or completed sessions that are not in the future
+              const canReport =
+                ["accepted", "completed"].includes(b.status) &&
+                !isFutureSession(b.date, b.time);
+
+
+
               return (
                 <li
                   key={b.id}
@@ -620,6 +665,7 @@ export default function StudentDashboard() {
                   <div className="flex flex-wrap items-center gap-2.5">
                     <StatusBadge status={b.status} />
 
+                    <RescheduleButton booking={b} onDone={(msg) => { setNotice(msg); loadBookings(); }} />
                     {canPay && <PayButton booking={b} />}
                     {Boolean(b.isPaid) && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-600/15 ring-inset">
@@ -648,6 +694,17 @@ export default function StudentDashboard() {
                         Leave review
                       </button>
                     )}
+
+                    {canReport && (
+                      <button
+                        type="button"
+                        onClick={() => setReporting(b)}
+                        className={secondaryBtn}
+                      >
+                        Report a problem
+                      </button>
+                    )}
+
                   </div>
                 </li>
               );
@@ -655,6 +712,13 @@ export default function StudentDashboard() {
           </ul>
         )}
       </section>
+
+      <MyDisputesSection
+        disputes={disputes}
+        loading={disputesLoading}
+        error={disputesError}
+      />
+
     </DashboardLayout>
   );
 }

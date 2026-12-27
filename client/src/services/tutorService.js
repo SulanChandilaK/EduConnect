@@ -13,6 +13,8 @@ import { MOCK_TUTORS } from "../mocks/tutors";
  *   POST  /bookings                 -> { tutorId, subject, date, time, note }
  *   GET   /bookings/me              -> bookings of the logged-in student or tutor
  *   PATCH /bookings/:id             -> { status: "accepted" | "declined" }
+ *   PATCH /bookings/:id/reschedule  -> { date, time }
+ *   PATCH /bookings/:id/reschedule/answer -> { answer: "accepted" | "rejected" }
  *   GET   /bookings/booked-slots?tutorId=&date=   -> ["16:00", ...]
  */
 export const USE_MOCK = false;
@@ -162,8 +164,6 @@ export async function saveMyAvailability(user, availability, profile) {
 
 /* ---------------- Bookings ---------------- */
 
-/* ---------------- Bookings ---------------- */
-
 export async function getBookedSlots(tutorId, date) {
   if (!USE_MOCK) {
     const res = await apiFetch(`/bookings/booked-slots?tutorId=${tutorId}&date=${date}`);
@@ -213,9 +213,11 @@ export async function createBooking(user, { tutor, subject, date, time, note }) 
     subject,
     date,
     time,
+    rescheduleRequest: null,
     note: note || "",
     hourlyRate: tutor.hourlyRate,
     status: "pending",
+    isPaid: false,
     canReview: false,
     createdAt: new Date().toISOString(),
   };
@@ -259,7 +261,13 @@ export async function cancelBooking(id) {
       "booking",
     );
   }
-  return updateBookingStatus(id, "cancelled");
+
+  await delay(150);
+  const bookings = read(BOOKINGS_KEY, []).map((b) =>
+    b.id === id ? { ...b, status: "cancelled", rescheduleRequest: null } : b,
+  );
+  write(BOOKINGS_KEY, bookings);
+  return bookings.find((b) => b.id === id);
 }
 
 export async function completeBooking(id) {
@@ -269,5 +277,58 @@ export async function completeBooking(id) {
       "booking",
     );
   }
-  return updateBookingStatus(id, "completed");
+
+  await delay(150);
+  const bookings = read(BOOKINGS_KEY, []).map((b) =>
+    b.id === id ? { ...b, status: "completed", rescheduleRequest: null } : b,
+  );
+  write(BOOKINGS_KEY, bookings);
+  return bookings.find((b) => b.id === id);
+}
+
+export async function requestBookingReschedule(id, { date, time }) {
+  if (!USE_MOCK) {
+    return unwrap(
+      await apiFetch(`/bookings/${id}/reschedule`, {
+        method: "PATCH",
+        body: { date, time },
+      }),
+      "booking",
+    );
+  }
+
+  await delay(150);
+  const bookings = read(BOOKINGS_KEY, []).map((b) =>
+    b.id === id ? { ...b, rescheduleRequest: { date, time } } : b,
+  );
+  write(BOOKINGS_KEY, bookings);
+  return bookings.find((b) => b.id === id);
+}
+
+export async function answerBookingReschedule(id, answer) {
+  if (!USE_MOCK) {
+    return unwrap(
+      await apiFetch(`/bookings/${id}/reschedule/answer`, {
+        method: "PATCH",
+        body: { answer },
+      }),
+      "booking",
+    );
+  }
+
+  await delay(150);
+  const bookings = read(BOOKINGS_KEY, []).map((b) => {
+    if (b.id !== id) return b;
+    if (answer === "accepted" && b.rescheduleRequest) {
+      return {
+        ...b,
+        date: b.rescheduleRequest.date,
+        time: b.rescheduleRequest.time,
+        rescheduleRequest: null,
+      };
+    }
+    return { ...b, rescheduleRequest: null };
+  });
+  write(BOOKINGS_KEY, bookings);
+  return bookings.find((b) => b.id === id);
 }

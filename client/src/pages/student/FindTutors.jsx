@@ -8,12 +8,12 @@ import {
   errorBox,
   focusRing,
   inputClass,
-  interactiveCardClass,
   labelClass,
   primaryBtn,
   secondaryBtn,
 } from "../../components/ui/styles";
-import { DAYS, LEVELS, SUBJECTS } from "../../mocks/tutors";
+import { DAYS } from "../../mocks/tutors";
+import { getCatalogue } from "../../services/catalogueService";
 import { getTutors } from "../../services/tutorService";
 import { formatLKR } from "../../utils/format";
 
@@ -48,9 +48,7 @@ const ICONS = {
       <path d="m20 20-3.5-3.5" />
     </>
   ),
-  filter: (
-    <path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z" />
-  ),
+  filter: <path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z" />,
   star: (
     <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
   ),
@@ -95,9 +93,7 @@ function TutorCard({ tutor }) {
     .charAt(0);
 
   return (
-    <article
-      className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-lg hover:shadow-blue-950/5 motion-reduce:transform-none motion-reduce:transition-none"
-    >
+    <article className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-lg hover:shadow-blue-950/5 motion-reduce:transform-none motion-reduce:transition-none">
       <div className="relative h-40 w-full overflow-hidden bg-linear-to-br from-blue-600 via-blue-700 to-blue-900">
         <div
           aria-hidden="true"
@@ -208,6 +204,25 @@ export default function FindTutors() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [catalogue, setCatalogue] = useState({ subjects: [], levels: [] });
+  const [catalogueLoading, setCatalogueLoading] = useState(true);
+  const [catalogueError, setCatalogueError] = useState("");
+
+  useEffect(() => {
+    let ignore = false;
+    setCatalogueLoading(true);
+    setCatalogueError("");
+
+    getCatalogue()
+      .then((data) => !ignore && setCatalogue(data))
+      .catch((err) => !ignore && setCatalogueError(err.message))
+      .finally(() => !ignore && setCatalogueLoading(false));
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
   useEffect(() => {
     let ignore = false;
     setLoading(true);
@@ -236,7 +251,6 @@ export default function FindTutors() {
       title="Find a tutor"
       subtitle="Search verified Sri Lankan tutors by subject, level, price, rating and availability."
     >
-      {/* Gradient Summary Strip (matches StudentDashboard & Landing page) */}
       <section
         aria-label="Tutor discovery overview"
         className="relative isolate mb-6 overflow-hidden rounded-2xl bg-linear-to-r from-blue-600 via-blue-700 to-blue-950 p-6 text-white shadow-lg shadow-blue-950/15 sm:p-7"
@@ -287,7 +301,6 @@ export default function FindTutors() {
         </div>
       </section>
 
-      {/* Filter Panel */}
       <form
         onSubmit={(e) => e.preventDefault()}
         className={`${cardClass} space-y-4`}
@@ -302,20 +315,36 @@ export default function FindTutors() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           <div>
             <label htmlFor="subject" className={labelClass}>Subject</label>
-            <select id="subject" value={filters.subject} onChange={update("subject")} className={inputClass}>
-              <option value="">All subjects</option>
-              {SUBJECTS.map((s) => (
-                <option key={s} value={s}>{s}</option>
+            <select
+              id="subject"
+              disabled={catalogueLoading}
+              value={filters.subject}
+              onChange={update("subject")}
+              className={`${inputClass} disabled:bg-slate-100`}
+            >
+              <option value="">
+                {catalogueLoading ? "Loading subjects..." : "All subjects"}
+              </option>
+              {catalogue.subjects.map((s) => (
+                <option key={s.id} value={s.name}>{s.name}</option>
               ))}
             </select>
           </div>
 
           <div>
             <label htmlFor="level" className={labelClass}>Level</label>
-            <select id="level" value={filters.level} onChange={update("level")} className={inputClass}>
-              <option value="">All levels</option>
-              {LEVELS.map((l) => (
-                <option key={l} value={l}>{l}</option>
+            <select
+              id="level"
+              disabled={catalogueLoading}
+              value={filters.level}
+              onChange={update("level")}
+              className={`${inputClass} disabled:bg-slate-100`}
+            >
+              <option value="">
+                {catalogueLoading ? "Loading levels..." : "All levels"}
+              </option>
+              {catalogue.levels.map((l) => (
+                <option key={l.id} value={l.name}>{l.name}</option>
               ))}
             </select>
           </div>
@@ -363,9 +392,14 @@ export default function FindTutors() {
             </select>
           </div>
         </div>
+
+        {catalogueError && (
+          <p role="alert" className={errorBox}>
+            Could not load subjects and levels: {catalogueError}
+          </p>
+        )}
       </form>
 
-      {/* Results Count & Active Filter Chips */}
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-sm font-medium text-slate-600" aria-live="polite">
