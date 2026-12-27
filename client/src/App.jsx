@@ -18,7 +18,6 @@ import AdminApplicationDetail from "./pages/admin/AdminApplicationDetail";
 import AdminAccounts from "./pages/admin/AdminAccounts";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminDisputes from "./pages/admin/AdminDisputes";
-import AdminRefunds from "./pages/admin/AdminRefunds";
 import AdminReports from "./pages/admin/AdminReports";
 import TutorInsights from "./pages/tutor/TutorInsights";
 
@@ -100,7 +99,6 @@ export default function App() {
       <Route path="/admin/accounts" element={admin(<AdminAccounts />)} />
       <Route path="/admin/settings" element={admin(<AdminSettings />)} />
       <Route path="/admin/disputes" element={admin(<AdminDisputes />)} />
-      <Route path="/admin/refunds" element={admin(<AdminRefunds />)} />
       <Route path="/admin/reports" element={admin(<AdminReports />)} />
 
       {/* Catch-all 404 route */}
