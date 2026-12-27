@@ -101,6 +101,21 @@ async function notifyBookingEvent(bookingId, event, actorUserId) {
     }
 }
 
+// Tells the student and the tutor what the admin decided about a dispute
+async function notifyDisputeResolved(bookingId, resolution) {
+    try {
+        const b = await getBookingDetails(bookingId);
+        if (!b) return;
+
+        const message = `The dispute about the ${b.subject} session on ${b.session_date} at ${b.start_time} was resolved. Decision: ${resolution}`;
+
+        await notifyUser(b.student_id, b.id, message);
+        await notifyUser(b.tutor_user_id, b.id, message);
+    } catch (error) {
+        console.error('Could not create dispute notification:', error.message);
+    }
+}
+
 // Sends a reminder to the student and the tutor of every accepted session
 // that starts in the next 24 hours, unless they already got one.
 async function sendDueReminders() {
@@ -154,6 +169,8 @@ function startReminderTimer() {
 
 module.exports = {
     notifyBookingEvent,
+    notifyDisputeResolved,
+    sriLankaTime,
     sendDueReminders,
     startReminderTimer,
 };
