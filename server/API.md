@@ -304,6 +304,29 @@ Renames, hides or shows one item. Renaming does not change profiles that already
 
 The new rate applies to payments that succeed after the change. Older payments keep their saved amounts.
 
+#### `GET /admin/reports`
+All-time platform totals for the admin Reports page.
+
+- **Success Response (200 OK):**
+  ```json
+  {
+    "status": "success",
+    "data": {
+      "users": { "students": 42, "tutors": 12 },
+      "bookings": { "pending": 6, "accepted": 9, "completed": 31, "declined": 4, "cancelled": 5 },
+      "revenue": 68000,
+      "commission": 6800,
+      "tutors": [
+        { "id": 1, "name": "Kasun Perera", "sessions": 14, "earnings": 25200, "rating": 4.7, "reviewCount": 9 }
+      ]
+    }
+  }
+  ```
+
+- `users` includes suspended accounts, but not admins.
+- `revenue` and `commission` are in LKR and count successful payments only.
+- `tutors` lists tutors with at least one completed session, highest earnings first. `id` is the tutor profile id, `earnings` is after commission, and `rating` is `0` when there are no reviews.
+
 ### Disputes
 
 #### `POST /disputes`
