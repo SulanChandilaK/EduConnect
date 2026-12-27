@@ -110,7 +110,6 @@ function getPrimaryLinks(role) {
       { to: "/admin/accounts", label: "Manage Accounts", icon: "user" },
       { to: "/admin/settings", label: "Platform Settings", icon: "shield" },
       { to: "/admin/disputes", label: "Disputes", icon: "help" },
-      { to: "/admin/refunds", label: "Refund Requests", icon: "shield" },
       { to: "/admin/reports", label: "Reports", icon: "dashboard" },
     ];
   }

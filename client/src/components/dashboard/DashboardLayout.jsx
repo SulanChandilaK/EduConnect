@@ -21,7 +21,6 @@ const NAV_BY_ROLE = {
     { to: "/admin/accounts", label: "Accounts", icon: "users" },
     { to: "/admin/settings", label: "Settings", icon: "settings" },
     { to: "/admin/disputes", label: "Disputes", icon: "alert" },
-    { to: "/admin/refunds", label: "Refunds", icon: "refund" },
     { to: "/admin/reports", label: "Reports", icon: "chart" },
   ],
 };
@@ -83,12 +82,7 @@ const NAV_ICONS = {
       <path d="M12 8v4M12 16h.01" />
     </>
   ),
-  refund: (
-    <>
-      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-      <path d="M3 3v5h5" />
-    </>
-  ),
+
   chart: (
     <>
       <path d="M3 3v18h18" />
