@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import DashboardLayout from "../../components/dashboard/DashboardLayout";
 import TutorDocuments from "../../components/tutor/TutorDocuments";
 import ConfirmModal from "../../components/ui/ConfirmModal";
@@ -17,30 +17,14 @@ import {
   textareaClass,
 } from "../../components/ui/styles";
 import { useAuth } from "../../context/AuthContext";
-import { LEVELS, SUBJECTS } from "../../mocks/tutors";
+import { getCatalogue } from "../../services/catalogueService";
 import {
   getTutorProfile,
   saveTutorProfile,
   submitTutorApplication,
 } from "../../services/tutorProfileService";
 
-const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
-const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
-
 const ICONS = {
-  camera: (
-    <>
-      <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
-      <circle cx="12" cy="13" r="3" />
-    </>
-  ),
-  trash: (
-    <>
-      <path d="M3 6h18" />
-      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-      <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-    </>
-  ),
   shield: (
     <>
       <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
@@ -97,18 +81,18 @@ function Icon({ name, className = "h-4 w-4" }) {
 
 export default function TutorProfile() {
   const { user } = useAuth();
-  const fileInputRef = useRef(null);
 
   const [profile, setProfile] = useState(null);
   const [headline, setHeadline] = useState("");
   const [bio, setBio] = useState("");
   const [hourlyRate, setHourlyRate] = useState("");
   const [offerings, setOfferings] = useState([]);
-  const [selectedSubject, setSelectedSubject] = useState(SUBJECTS[0]);
-  const [selectedLevel, setSelectedLevel] = useState(LEVELS[0]);
+  const [catalogue, setCatalogue] = useState({ subjects: [], levels: [] });
+  const [catalogueLoading, setCatalogueLoading] = useState(true);
+  const [catalogueError, setCatalogueError] = useState("");
+  const [selectedSubject, setSelectedSubject] = useState("");
+  const [selectedLevel, setSelectedLevel] = useState("");
   const [qualificationsText, setQualificationsText] = useState("");
-  const [photo, setPhoto] = useState("");
-  const [imgError, setImgError] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -126,47 +110,33 @@ export default function TutorProfile() {
         setHourlyRate(data.hourlyRate ? String(data.hourlyRate) : "");
         setOfferings(data.offerings || []);
         setQualificationsText((data.qualifications || []).join("\n"));
-        setPhoto(data.photo || user?.photo || "");
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
-  }, [user?.photo]);
+  }, []);
 
-  function handleImageSelect(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  useEffect(() => {
+    let ignore = false;
+    setCatalogueLoading(true);
+    setCatalogueError("");
 
-    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-      setError("Please select a JPG, PNG, or WebP image.");
-      event.target.value = "";
-      return;
-    }
+    getCatalogue()
+      .then((data) => {
+        if (ignore) return;
+        setCatalogue(data);
+        if (data.subjects.length > 0) setSelectedSubject(data.subjects[0].name);
+        if (data.levels.length > 0) setSelectedLevel(data.levels[0].name);
+      })
+      .catch((err) => !ignore && setCatalogueError(err.message))
+      .finally(() => !ignore && setCatalogueLoading(false));
 
-    if (file.size > MAX_IMAGE_BYTES) {
-      setError("Profile photo must be 2 MB or smaller.");
-      event.target.value = "";
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      setImgError(false);
-      setError("");
-      setPhoto(typeof reader.result === "string" ? reader.result : "");
+    return () => {
+      ignore = true;
     };
-    reader.onerror = () => {
-      setError("Could not read the selected image file. Please try again.");
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function handleRemoveImage() {
-    setPhoto("");
-    setImgError(false);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  }
+  }, []);
 
   function addOffering() {
+    if (!selectedSubject || !selectedLevel) return;
     const exists = offerings.some(
       (o) =>
         o.subject === selectedSubject && o.academicLevel === selectedLevel
@@ -195,7 +165,6 @@ export default function TutorProfile() {
       hourlyRate: Number(hourlyRate),
       qualifications,
       offerings,
-      photo,
     };
   }
 
@@ -359,7 +328,6 @@ export default function TutorProfile() {
           onSubmit={handleSave}
           className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs"
         >
-          {/* Royal-Blue Gradient Tutor Header with Avatar Upload */}
           <div className="relative isolate overflow-hidden bg-linear-to-r from-blue-600 via-blue-700 to-blue-950 px-6 py-7 text-white sm:px-8">
             <div
               aria-hidden="true"
@@ -377,30 +345,8 @@ export default function TutorProfile() {
 
             <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
               <div className="flex min-w-0 items-center gap-4">
-                <div className="relative shrink-0">
-                  <div className="grid h-20 w-20 place-items-center overflow-hidden rounded-2xl bg-white/15 text-2xl font-extrabold text-white ring-2 ring-white/30 backdrop-blur-xs">
-                    {photo && !imgError ? (
-                      <img
-                        src={photo}
-                        alt={user?.fullName || "Tutor profile photo"}
-                        onError={() => setImgError(true)}
-                        className="h-full w-full object-cover object-top"
-                      />
-                    ) : (
-                      <span aria-hidden="true">{initials}</span>
-                    )}
-                  </div>
-
-                  {!isPending && (
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      aria-label="Upload profile photo"
-                      className={`absolute -bottom-1.5 -right-1.5 grid h-8 w-8 place-items-center rounded-xl bg-white text-blue-700 shadow-md ring-1 ring-blue-200 transition hover:bg-blue-50 motion-reduce:transition-none ${focusRing}`}
-                    >
-                      <Icon name="camera" className="h-4 w-4" />
-                    </button>
-                  )}
+                <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white/15 text-2xl font-extrabold text-white ring-2 ring-white/30 backdrop-blur-xs">
+                  <span aria-hidden="true">{initials}</span>
                 </div>
 
                 <div className="min-w-0">
@@ -423,51 +369,6 @@ export default function TutorProfile() {
           </div>
 
           <div className="space-y-6 p-6 sm:p-8">
-            {/* Profile Photo Upload Control */}
-            {!isPending && (
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-dashed border-blue-200 bg-blue-50/40 p-4">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900">
-                    Profile photo
-                  </p>
-                  <p className="mt-0.5 text-xs text-slate-600">
-                    Shown to students on Find Tutors and your profile. JPG, PNG,
-                    or WebP (max 2 MB).
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={handleImageSelect}
-                    className="sr-only"
-                    id="tutor-photo-input"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className={`${secondaryBtn} h-9 px-3.5 text-xs`}
-                  >
-                    <Icon name="camera" className="h-3.5 w-3.5" />
-                    {photo ? "Change photo" : "Upload photo"}
-                  </button>
-
-                  {photo && (
-                    <button
-                      type="button"
-                      onClick={handleRemoveImage}
-                      className={`inline-flex h-9 items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 transition hover:bg-red-50 ${focusRing}`}
-                    >
-                      <Icon name="trash" className="h-3.5 w-3.5" />
-                      Remove
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-
             <div>
               <label htmlFor="headline" className={labelClass}>
                 Profile headline
@@ -515,7 +416,6 @@ export default function TutorProfile() {
               />
             </div>
 
-            {/* Subject & Academic Level Offerings */}
             <div className="rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4 sm:p-5">
               <div className="flex items-center gap-2">
                 <span className="grid h-7 w-7 place-items-center rounded-lg bg-blue-50 text-blue-600 ring-1 ring-blue-200/60">
@@ -527,41 +427,64 @@ export default function TutorProfile() {
               </div>
 
               {!isPending && (
-                <div className="mt-3 flex flex-wrap items-center gap-2.5">
-                  <select
-                    aria-label="Subject"
-                    value={selectedSubject}
-                    onChange={(e) => setSelectedSubject(e.target.value)}
-                    className={`${inputClass} w-auto min-w-44`}
-                  >
-                    {SUBJECTS.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
+                <div className="mt-3 space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <select
+                      aria-label="Subject"
+                      disabled={catalogueLoading || catalogue.subjects.length === 0}
+                      value={selectedSubject}
+                      onChange={(e) => setSelectedSubject(e.target.value)}
+                      className={`${inputClass} w-auto min-w-44 disabled:bg-slate-100`}
+                    >
+                      {catalogueLoading ? (
+                        <option value="">Loading subjects...</option>
+                      ) : catalogue.subjects.length === 0 ? (
+                        <option value="">No subjects available</option>
+                      ) : (
+                        catalogue.subjects.map((s) => (
+                          <option key={s.id} value={s.name}>
+                            {s.name}
+                          </option>
+                        ))
+                      )}
+                    </select>
 
-                  <select
-                    aria-label="Academic level"
-                    value={selectedLevel}
-                    onChange={(e) => setSelectedLevel(e.target.value)}
-                    className={`${inputClass} w-auto min-w-36`}
-                  >
-                    {LEVELS.map((l) => (
-                      <option key={l} value={l}>
-                        {l}
-                      </option>
-                    ))}
-                  </select>
+                    <select
+                      aria-label="Academic level"
+                      disabled={catalogueLoading || catalogue.levels.length === 0}
+                      value={selectedLevel}
+                      onChange={(e) => setSelectedLevel(e.target.value)}
+                      className={`${inputClass} w-auto min-w-36 disabled:bg-slate-100`}
+                    >
+                      {catalogueLoading ? (
+                        <option value="">Loading levels...</option>
+                      ) : catalogue.levels.length === 0 ? (
+                        <option value="">No levels available</option>
+                      ) : (
+                        catalogue.levels.map((l) => (
+                          <option key={l.id} value={l.name}>
+                            {l.name}
+                          </option>
+                        ))
+                      )}
+                    </select>
 
-                  <button
-                    type="button"
-                    onClick={addOffering}
-                    className={secondaryBtn}
-                  >
-                    <Icon name="plus" className="h-4 w-4" />
-                    Add subject
-                  </button>
+                    <button
+                      type="button"
+                      disabled={catalogueLoading || !selectedSubject || !selectedLevel}
+                      onClick={addOffering}
+                      className={secondaryBtn}
+                    >
+                      <Icon name="plus" className="h-4 w-4" />
+                      Add subject
+                    </button>
+                  </div>
+
+                  {catalogueError && (
+                    <p role="alert" className={errorBox}>
+                      Could not load subjects and levels: {catalogueError}
+                    </p>
+                  )}
                 </div>
               )}
 

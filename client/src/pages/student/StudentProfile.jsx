@@ -1,8 +1,7 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import DashboardLayout from "../../components/dashboard/DashboardLayout";
 import { Spinner } from "../../components/ui/Skeleton";
 import {
-  cardClass,
   errorBox,
   focusRing,
   inputClass,
@@ -13,9 +12,6 @@ import {
 } from "../../components/ui/styles";
 import { useAuth } from "../../context/AuthContext";
 import { apiFetch } from "../../services/api";
-
-const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
-const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 const editableFields = [
   {
@@ -66,12 +62,6 @@ const ICONS = {
       <path d="m9 12 2 2 4-4" />
     </>
   ),
-  camera: (
-    <>
-      <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
-      <circle cx="12" cy="13" r="3" />
-    </>
-  ),
   edit: (
     <>
       <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
@@ -82,13 +72,6 @@ const ICONS = {
     <>
       <circle cx="12" cy="12" r="10" />
       <path d="m9 12 2 2 4-4" />
-    </>
-  ),
-  trash: (
-    <>
-      <path d="M3 6h18" />
-      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-      <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
     </>
   ),
   x: <path d="M18 6 6 18M6 6l12 12" />,
@@ -135,7 +118,6 @@ function ProfileField({ icon, label, value, capitalize = false }) {
 
 export default function StudentProfile() {
   const { user, updateUser } = useAuth();
-  const fileInputRef = useRef(null);
 
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -143,9 +125,7 @@ export default function StudentProfile() {
     fullName: "",
     mobile: "",
     academicLevel: "",
-    photo: "",
   });
-  const [imgError, setImgError] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -160,27 +140,21 @@ export default function StudentProfile() {
       .join("")
       .toUpperCase() || "S";
 
-  const activePhoto = isEditing ? draft.photo : user.photo || "";
-
   function startEditing() {
     setDraft({
       fullName: user.fullName || "",
       mobile: user.mobile || "",
       academicLevel: user.academicLevel || "",
-      photo: user.photo || "",
     });
-    setImgError(false);
     setError("");
     setNotice("");
     setIsEditing(true);
   }
 
   function cancelEditing() {
-    setImgError(false);
     setError("");
     setNotice("");
     setIsEditing(false);
-    if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
   function handleChange(event) {
@@ -192,46 +166,6 @@ export default function StudentProfile() {
     }));
 
     setError("");
-  }
-
-  function handleImageSelect(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-      setError("Please select a JPG, PNG, or WebP image.");
-      event.target.value = "";
-      return;
-    }
-
-    if (file.size > MAX_IMAGE_BYTES) {
-      setError("Profile image must be 2 MB or smaller.");
-      event.target.value = "";
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      setImgError(false);
-      setError("");
-      setDraft((previous) => ({
-        ...previous,
-        photo: typeof reader.result === "string" ? reader.result : "",
-      }));
-    };
-    reader.onerror = () => {
-      setError("Could not read the selected image file. Please try again.");
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function handleRemoveImage() {
-    setDraft((previous) => ({
-      ...previous,
-      photo: "",
-    }));
-    setImgError(false);
-    if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
   async function handleSave(event) {
@@ -251,10 +185,6 @@ export default function StudentProfile() {
       if (nextValue !== currentValue) {
         changes[name] = nextValue;
       }
-    }
-
-    if (draft.photo !== (user.photo || "")) {
-      changes.photo = draft.photo;
     }
 
     if (Object.keys(changes).length === 0) {
@@ -309,7 +239,6 @@ export default function StudentProfile() {
       updateUser(data.user);
       setIsEditing(false);
       setNotice("Your profile has been updated successfully.");
-      if (fileInputRef.current) fileInputRef.current.value = "";
     } catch (err) {
       setError(
         err.message ||
@@ -347,32 +276,8 @@ export default function StudentProfile() {
 
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-4">
-              {/* Avatar with Upload Overlay when Editing */}
-              <div className="relative shrink-0">
-                <div className="grid h-20 w-20 place-items-center overflow-hidden rounded-2xl bg-white/15 text-2xl font-extrabold text-white ring-2 ring-white/30 backdrop-blur-xs">
-                  {activePhoto && !imgError ? (
-                    <img
-                      src={activePhoto}
-                      alt={user.fullName || "Student profile photo"}
-                      onError={() => setImgError(true)}
-                      className="h-full w-full object-cover object-top"
-                    />
-                  ) : (
-                    <span aria-hidden="true">{initials}</span>
-                  )}
-                </div>
-
-                {isEditing && (
-                  <button
-                    type="button"
-                    disabled={isSaving}
-                    onClick={() => fileInputRef.current?.click()}
-                    aria-label="Upload profile photo"
-                    className={`absolute -bottom-1.5 -right-1.5 grid h-8 w-8 place-items-center rounded-xl bg-white text-blue-700 shadow-md ring-1 ring-blue-200 transition hover:bg-blue-50 disabled:opacity-60 ${focusRing}`}
-                  >
-                    <Icon name="camera" className="h-4 w-4" />
-                  </button>
-                )}
+              <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white/15 text-2xl font-extrabold text-white ring-2 ring-white/30 backdrop-blur-xs">
+                <span aria-hidden="true">{initials}</span>
               </div>
 
               <div className="min-w-0">
@@ -452,48 +357,6 @@ export default function StudentProfile() {
             >
               <fieldset disabled={isSaving} className="space-y-5">
                 <legend className="sr-only">Edit student details</legend>
-
-                {/* Profile Photo Upload Control */}
-                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-dashed border-blue-200 bg-blue-50/40 p-4">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-900">
-                      Profile photo
-                    </p>
-                    <p className="mt-0.5 text-xs text-slate-600">
-                      JPG, PNG, or WebP. Maximum size 2 MB.
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={handleImageSelect}
-                      className="sr-only"
-                      id="profile-photo-input"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className={`${secondaryBtn} h-9 px-3.5 text-xs`}
-                    >
-                      <Icon name="camera" className="h-3.5 w-3.5" />
-                      {draft.photo ? "Change photo" : "Upload photo"}
-                    </button>
-
-                    {draft.photo && (
-                      <button
-                        type="button"
-                        onClick={handleRemoveImage}
-                        className={`inline-flex h-9 items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 transition hover:bg-red-50 ${focusRing}`}
-                      >
-                        <Icon name="trash" className="h-3.5 w-3.5" />
-                        Remove
-                      </button>
-                    )}
-                  </div>
-                </div>
 
                 {editableFields.map((field, index) => (
                   <div key={field.name}>

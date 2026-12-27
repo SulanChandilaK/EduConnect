@@ -3,7 +3,7 @@ import { apiFetch } from "./api";
 // Switch to false once the backend has these endpoints:
 //   GET /admin/users          POST /admin/users
 //   PATCH /admin/users/:id    DELETE /admin/users/:id
-const USE_MOCK = true;
+const USE_MOCK = false;
 
 let users = [
   { id: 1, fullName: "Kasun Perera", email: "kasun@example.com", mobile: "0771234567", role: "student", academicLevel: "GCE A/L", status: "active" },

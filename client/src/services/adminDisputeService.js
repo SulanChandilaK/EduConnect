@@ -3,7 +3,7 @@ import { apiFetch } from "./api";
 // Switch to false once the backend has these endpoints:
 //   GET /admin/disputes?status=open|resolved        -> { disputes: [] }
 //   PATCH /admin/disputes/:id/resolve { resolution } -> { dispute }
-const USE_MOCK = true;
+const USE_MOCK = false;
 
 let disputes = [
   { id: 1, bookingId: 12, raisedBy: "Kaveen Perera", raisedByRole: "student", description: "The tutor did not join the session.", status: "open", resolution: null, createdAt: "2026-12-22T10:00:00Z" },
