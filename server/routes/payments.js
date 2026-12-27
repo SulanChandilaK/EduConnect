@@ -24,6 +24,23 @@ const STATUS_SUCCESS = '2';
 const STATUS_CANCELLED = '-1';
 const STATUS_FAILED = '-2';
 
+// The booking details shown next to a payment in the history, earnings and receipt.
+// DATE_FORMAT / TIME_FORMAT give plain strings, so time zones cannot shift the date.
+const SESSION_COLUMNS = `
+    b.id AS booking_id,
+    b.subject,
+    DATE_FORMAT(b.session_date, '%Y-%m-%d') AS session_date,
+    TIME_FORMAT(b.start_time, '%H:%i') AS start_time,
+    student.full_name AS student_name,
+    tutor_user.full_name AS tutor_name`;
+
+const PAYMENT_JOINS = `
+    FROM payments p
+    JOIN bookings b ON b.id = p.booking_id
+    JOIN tutor_profiles tp ON tp.id = b.tutor_profile_id
+    JOIN users tutor_user ON tutor_user.id = tp.user_id
+    JOIN users student ON student.id = b.student_id`;
+
 // POST /api/payments/checkout  (student only)
 // Body: { bookingId }
 // Returns the PayHere page address and the form fields the frontend must send there.
@@ -226,7 +243,8 @@ router.post('/notify', async (req, res, next) => {
 
             await connection.query(
                 `UPDATE payments
-         SET status = 'succeeded', commission_amount = ?, tutor_earning = ?, stripe_reference = ?
+         SET status = 'succeeded', commission_amount = ?, tutor_earning = ?, stripe_reference = ?,
+             paid_at = CURRENT_TIMESTAMP
          WHERE id = ?`,
                 // The stripe_reference column holds the PayHere payment id
                 [commission.toFixed(2), tutorEarning.toFixed(2), body.payment_id, paymentId]
@@ -249,6 +267,148 @@ router.post('/notify', async (req, res, next) => {
         next(error);
     } finally {
         if (connection) connection.release();
+    }
+});
+
+// GET /api/payments/me  (student only)
+// The student's own payments, newest first. The commission is not shown to students.
+router.get('/me', authenticate, authorize('student'), async (req, res, next) => {
+    try {
+        const [rows] = await pool.query(
+            `SELECT p.id, p.amount, p.status, p.paid_at, p.created_at, ${SESSION_COLUMNS}
+       ${PAYMENT_JOINS}
+       WHERE b.student_id = ?
+       ORDER BY COALESCE(p.paid_at, p.created_at) DESC, p.id DESC`,
+            [req.user.id]
+        );
+
+        return res.status(200).json({
+            status: 'success',
+            data: {
+                payments: rows.map((row) => ({
+                    id: row.id,
+                    bookingId: row.booking_id,
+                    tutorName: row.tutor_name,
+                    subject: row.subject,
+                    date: row.session_date,
+                    time: row.start_time,
+                    amount: Number(row.amount),
+                    currency: CURRENCY,
+                    status: row.status,
+                    paidAt: row.paid_at, // null if not paid, or paid before we saved this date
+                    createdAt: row.created_at,
+                })),
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
+// GET /api/payments/earnings  (tutor only)
+// The tutor's paid sessions, newest first, and the totals.
+router.get('/earnings', authenticate, authorize('tutor'), async (req, res, next) => {
+    try {
+        const [rows] = await pool.query(
+            `SELECT p.id, p.amount, p.commission_amount, p.tutor_earning, p.paid_at, ${SESSION_COLUMNS}
+       ${PAYMENT_JOINS}
+       WHERE tp.user_id = ? AND p.status = 'succeeded'
+       ORDER BY COALESCE(p.paid_at, p.created_at) DESC, p.id DESC`,
+            [req.user.id]
+        );
+
+        // COALESCE gives 0 instead of NULL when there are no paid sessions yet
+        const [totals] = await pool.query(
+            `SELECT COUNT(*) AS paid_sessions,
+              COALESCE(SUM(p.amount), 0) AS total_amount,
+              COALESCE(SUM(p.commission_amount), 0) AS total_commission,
+              COALESCE(SUM(p.tutor_earning), 0) AS total_earning
+       ${PAYMENT_JOINS}
+       WHERE tp.user_id = ? AND p.status = 'succeeded'`,
+            [req.user.id]
+        );
+
+        return res.status(200).json({
+            status: 'success',
+            data: {
+                summary: {
+                    paidSessions: Number(totals[0].paid_sessions),
+                    totalAmount: Number(totals[0].total_amount),
+                    totalCommission: Number(totals[0].total_commission),
+                    totalEarning: Number(totals[0].total_earning),
+                    currency: CURRENCY,
+                },
+                payments: rows.map((row) => ({
+                    id: row.id,
+                    bookingId: row.booking_id,
+                    studentName: row.student_name,
+                    subject: row.subject,
+                    date: row.session_date,
+                    time: row.start_time,
+                    amount: Number(row.amount),
+                    commission: Number(row.commission_amount),
+                    tutorEarning: Number(row.tutor_earning),
+                    paidAt: row.paid_at,
+                })),
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
+// GET /api/payments/:id/receipt  (student only)
+// The receipt for one of the student's own successful payments.
+router.get('/:id/receipt', authenticate, authorize('student'), async (req, res, next) => {
+    try {
+        const paymentId = Number(req.params.id);
+
+        if (!Number.isInteger(paymentId) || paymentId < 1) {
+            return res.status(400).json({ status: 'error', message: 'Invalid payment id.' });
+        }
+
+        // Another student's payment gets the same 404, so ids are not revealed
+        const [rows] = await pool.query(
+            `SELECT p.id, p.amount, p.status, p.stripe_reference, p.paid_at, ${SESSION_COLUMNS}
+       ${PAYMENT_JOINS}
+       WHERE p.id = ? AND b.student_id = ?`,
+            [paymentId, req.user.id]
+        );
+
+        if (rows.length === 0) {
+            return res.status(404).json({ status: 'error', message: 'Payment not found.' });
+        }
+
+        const payment = rows[0];
+
+        if (payment.status !== 'succeeded') {
+            return res.status(409).json({
+                status: 'error',
+                message: 'A receipt is available only after the payment succeeds.',
+            });
+        }
+
+        return res.status(200).json({
+            status: 'success',
+            data: {
+                receipt: {
+                    receiptNumber: `${ORDER_PREFIX}${payment.id}`,
+                    paidAt: payment.paid_at,
+                    paymentReference: payment.stripe_reference, // the PayHere payment id
+                    studentName: payment.student_name,
+                    tutorName: payment.tutor_name,
+                    bookingId: payment.booking_id,
+                    subject: payment.subject,
+                    date: payment.session_date,
+                    time: payment.start_time,
+                    hours: SESSION_HOURS,
+                    amount: Number(payment.amount),
+                    currency: CURRENCY,
+                },
+            },
+        });
+    } catch (error) {
+        next(error);
     }
 });
 
