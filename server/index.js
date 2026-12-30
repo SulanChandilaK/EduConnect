@@ -22,6 +22,7 @@ if (WEAK_JWT_SECRETS.includes(jwtSecret) || jwtSecret.length < 32) {
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
 const tutorSearchRoutes = require('./routes/tutorSearch');
+const tutorRatingRoutes = require('./routes/tutorRatings');
 const tutorAvailabilityRoutes = require('./routes/tutorAvailability');
 const tutorRoutes = require('./routes/tutors');
 const tutorDocumentRoutes = require('./routes/tutorDocuments');
@@ -64,6 +65,7 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/tutors', tutorSearchRoutes);
+app.use('/api/tutors', tutorRatingRoutes);
 app.use('/api/tutors', tutorAvailabilityRoutes);
 app.use('/api/tutors', tutorRoutes);
 app.use('/api/tutor-documents', tutorDocumentRoutes);
