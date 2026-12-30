@@ -881,27 +881,3 @@ Student only, for one of their own `succeeded` payments. `id` is the payment id 
 `paymentReference` is the PayHere payment number. `paidAt` can be `null` for payments made before migration 006.
 
 **Errors:** 400 invalid id · 401 no or invalid token · 403 not a student · 404 payment not found (or belongs to another student) · 409 the payment has not succeeded
-
-#### `GET /tutors/me/rating-trend`
-
-Tutor only. Returns the logged-in tutor's overall rating, review count and average rating per month. No body or query. It counts every review and works for unverified tutors too.
-
-**Response 200**
-```json
-{
-  "status": "success",
-  "data": {
-    "rating": 4.3,
-    "reviewCount": 3,
-    "months": [
-      { "month": "2026-11", "average": 4, "count": 2 },
-      { "month": "2026-12", "average": 5, "count": 1 }
-    ]
-  }
-}
-```
-
-- Months are in Sri Lanka time, oldest first. Months with no reviews are left out.
-- With no reviews yet, `rating` and `reviewCount` are `0` and `months` is `[]`.
-
-**Errors:** 401 no or invalid token · 403 not a tutor · 404 tutor profile missing
